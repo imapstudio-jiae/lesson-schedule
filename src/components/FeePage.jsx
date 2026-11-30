@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Plus, Search, Edit2, Trash2, X, Wallet } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, X, Wallet, ChevronDown } from 'lucide-react';
 import { getSupabaseData, saveSupabaseData } from '../supabase';
 import { realtimeSync } from '../realtimeSync';
 import {
@@ -8,9 +8,15 @@ import {
   feeStorageKey,
   monthLabel,
   isSpecialStudent,
+  isLegacyEnsembleItem,
   todayStamp,
   formatDate,
-  DEFAULT_SESSION_GOAL
+  DEFAULT_SESSION_GOAL,
+  MAX_ENSEMBLE_COUNT,
+  clampEnsembleCount,
+  perSessionRateOf,
+  ensembleCountOf,
+  ensembleAmountOf
 } from '../feeDefaults';
 import '../fee.css';
 import { useModalBack } from '../historyNav';
@@ -30,7 +36,9 @@ const EMPTY_STUDENT = {
   rate: 160000,
   schedule: '',
   memo: '',
-  sessions: { enabled: false, done: 0, goal: DEFAULT_SESSION_GOAL }
+  sessions: { enabled: false, done: 0, goal: DEFAULT_SESSION_GOAL },
+  ensembleCount: 0,
+  ensembleDivisor: null
 };
 
 // 횟수 차감(4회권) 진행 회차 카운터 — 0/4회, +/−, 남은 N회 또는 4회 완료
@@ -79,6 +87,52 @@ function SessionCounter({ student, onChange }) {
         +
       </button>
       <span className="fee-sess-state">{complete ? `${goal}회 완료` : `남은 ${goal - done}회`}</span>
+    </div>
+  );
+}
+
+// 🎸 인웅쌤 합주 횟수 카운터 — 이번 달 참여 횟수를 0~8회로 +/−
+//   `회당 단가 × 횟수 = 금액`만 진하게 보여 주고, 0회는 담백하게 `0원`만 둔다.
+function EnsembleCounter({ student, onChange }) {
+  const count = ensembleCountOf(student);
+  const per = perSessionRateOf(student);
+  const amount = per * count;
+  const paid = student.status === 'paid';
+  const held = !paid && count > 0;
+
+  return (
+    <div className={`fee-sess fee-ens-cell${count > 0 ? ' on' : ''}${held ? ' held' : ''}`}>
+      <div className="fee-ens-stepper">
+        <button
+          type="button"
+          className="fee-sess-btn"
+          onClick={() => onChange(clampEnsembleCount(count - 1))}
+          disabled={count <= 0}
+          aria-label={`${student.name} 합주 횟수 빼기`}
+          title="합주 횟수 −1"
+        >
+          −
+        </button>
+        <span className="fee-ens-count"><b>{count}</b>회</span>
+        <button
+          type="button"
+          className="fee-sess-btn plus"
+          onClick={() => onChange(clampEnsembleCount(count + 1))}
+          disabled={count >= MAX_ENSEMBLE_COUNT}
+          aria-label={`${student.name} 합주 횟수 더하기`}
+          title="합주 횟수 +1"
+        >
+          +
+        </button>
+      </div>
+      {count ? (
+        <span className="fee-ens-amount">
+          {num(per)} × {count} = <b>{won(amount)}</b>
+          {held ? <em className="fee-ens-held">미확인 · 합계 제외</em> : null}
+        </span>
+      ) : (
+        <span className="fee-ens-amount zero">0원</span>
+      )}
     </div>
   );
 }
@@ -202,7 +256,11 @@ function StudentModal({ mode, initial, onClose, onSave, onDelete }) {
         enabled: !!form.sessions?.enabled,
         done: Math.max(0, Number(form.sessions?.done) || 0),
         goal: Math.max(1, Number(form.sessions?.goal) || DEFAULT_SESSION_GOAL)
-      }
+      },
+      ensembleCount: clampEnsembleCount(form.ensembleCount),
+      ensembleDivisor: Number(form.ensembleDivisor) === 4 || Number(form.ensembleDivisor) === 8
+        ? Number(form.ensembleDivisor)
+        : null
     });
   };
 
@@ -325,6 +383,38 @@ function StudentModal({ mode, initial, onClose, onSave, onDelete }) {
             )}
           </div>
 
+          <div className="fee-field fee-field-wide fee-ens-field">
+            <span className="fee-ens-field-title">🎸 인웅쌤 합주 · 이번 달 참여 횟수</span>
+            <div className="fee-sess-inputs">
+              <label className="fee-field">
+                <span>합주 횟수</span>
+                <input
+                  type="number"
+                  min="0"
+                  max={MAX_ENSEMBLE_COUNT}
+                  value={form.ensembleCount ?? 0}
+                  onChange={(e) => set('ensembleCount', clampEnsembleCount(e.target.value))}
+                />
+              </label>
+              <label className="fee-field">
+                <span>회당 단가 기준</span>
+                <select
+                  value={form.ensembleDivisor ?? ''}
+                  onChange={(e) => set('ensembleDivisor', e.target.value === '' ? null : Number(e.target.value))}
+                >
+                  <option value="">자동 (단가·주기로 정함)</option>
+                  <option value="4">월 레슨비 ÷ 4 (주 1회)</option>
+                  <option value="8">월 레슨비 ÷ 8 (주 2회)</option>
+                </select>
+              </label>
+            </div>
+            <p className="fee-ens-preview">
+              회당 {num(perSessionRateOf({ ...form, rate: Number(String(form.rate).replace(/[^\d]/g, '')) || 0, ensembleDivisor: form.ensembleDivisor }))}원
+              {' × '}{form.ensembleCount ?? 0}회 =
+              <b>{won(perSessionRateOf({ ...form, rate: Number(String(form.rate).replace(/[^\d]/g, '')) || 0, ensembleDivisor: form.ensembleDivisor }) * clampEnsembleCount(form.ensembleCount))}</b>
+            </p>
+          </div>
+
           <label className="fee-field fee-field-wide">
             <span>메모</span>
             <textarea
@@ -376,6 +466,7 @@ function FeePageActive({ year, month }) {
   const [toast, setToast] = useState('');
   const [newItem, setNewItem] = useState({ label: '', target: 'jiae', sign: '-', amount: '' });
   const [statusConfirm, setStatusConfirm] = useState(null); // 확인 창을 띄운 학생
+  const [ensOpen, setEnsOpen] = useState(false); // 합주·앙상블 학생별 내역 펼침 여부 (기본 접힘)
 
   // 휴대폰 뒤로 가기: 열린 창부터 닫히도록 히스토리에 연결
   const closeStudentModal = useModalBack(Boolean(editing), () => setEditing(null));
@@ -498,14 +589,47 @@ function FeePageActive({ year, month }) {
       : Number(data.manageFee.amount) || 0;
     const baseExtra = homeFee + manageFee;
 
-    const customJiae = data.items.filter((i) => i.target === 'jiae').reduce((a, i) => a + (Number(i.amount) || 0), 0);
-    const customInung = data.items.filter((i) => i.target === 'inung').reduce((a, i) => a + (Number(i.amount) || 0), 0);
+    // ── 인웅쌤 합주·앙상블 총액 = 입금완료 학생들의 (회당 단가 × 합주 횟수) 합계 ──
+    //   미확인 학생은 실입금 기준이므로 합계에서 빼고 따로 알린다(입금 확인되면 그때 들어온다).
+    const ensembleRows = students
+      .map((s) => ({
+        student: s,
+        count: ensembleCountOf(s),
+        per: perSessionRateOf(s),
+        amount: ensembleAmountOf(s)
+      }))
+      .filter((row) => row.count > 0);
+    const ensemblePaidRows = ensembleRows.filter((row) => row.student.status === 'paid');
+    const ensembleHeldRows = ensembleRows.filter((row) => row.student.status !== 'paid');
+    const ensembleAutoAmt = ensemblePaidRows.reduce((a, row) => a + row.amount, 0);
+    const ensembleHeldAmt = ensembleHeldRows.reduce((a, row) => a + row.amount, 0);
+    const ensembleSessions = ensemblePaidRows.reduce((a, row) => a + row.count, 0);
+
+    // 예전에 「추가/차감 항목」으로 넣어 둔 합주 8:2 차액 줄은 자동 계산과 겹치므로 뺴 둔다
+    const legacyItems = data.items.filter(isLegacyEnsembleItem);
+    const legacyExcluded = ensembleAutoAmt > 0 ? legacyItems : [];
+    const countItem = (it) => (legacyExcluded.includes(it) ? 0 : Number(it.amount) || 0);
+
+    const customJiae = data.items.filter((i) => i.target === 'jiae').reduce((a, i) => a + countItem(i), 0);
+    const customInung = data.items.filter((i) => i.target === 'inung').reduce((a, i) => a + countItem(i), 0);
 
     // 레슨비 배분은 ‘입금완료(실입금)’ 금액만 기준 — 미확인·면제는 배분에서 빠지고,
     // 입금 확인으로 상태가 바뀌면 그 금액이 바로 배분에 들어온다.
     const lessonBase = paidAmt;
-    const jiaeLesson = Math.round((lessonBase * ratio) / 100);
-    const inungLesson = lessonBase - jiaeLesson;
+
+    // 학생별 횟수로 끌어낸 합주·앙상블 금액을 기본 레슨비(6:4)에서 먼저 떼어 2:8(지애 20 : 인웅쌤 80)로 나눈다.
+    //   · 입금 확인 금액보다 큰 값이 들어와도 입금액을 넘지 않게 자른다.
+    //   · 합주 횟수가 없으면(0원) 예전과 똑같이 6:4로만 나뉜다.
+    const ensembleWanted = Math.max(0, ensembleAutoAmt);
+    const ensembleAmt = Math.min(paidAmt, ensembleWanted);
+    const ensembleCapped = ensembleWanted > ensembleAmt;
+    const regularPaidAmt = paidAmt - ensembleAmt;
+
+    const jiaeRegular = Math.round((regularPaidAmt * ratio) / 100);
+    const inungRegular = regularPaidAmt - jiaeRegular;
+
+    const jiaeEnsemble = Math.round(ensembleAmt * 0.2);
+    const inungEnsemble = ensembleAmt - jiaeEnsemble;
 
     // 추가 정산은 입금액 위에 더 얹는 돈이 아니라 두 사람 몫 사이에서 옮기는 돈이다.
     //   홈페이지 개발·관리비 + 학생 관리비 + 지애 님 항목 → 인웅쌤 몫에서 차감해 지애 님 몫에 더함
@@ -513,14 +637,17 @@ function FeePageActive({ year, month }) {
     // 그래서 두 사람 몫을 합하면 언제나 입금 확인 금액과 똑같아진다.
     const extraToJiae = baseExtra + customJiae;
     const transferToJiae = extraToJiae - customInung; // + 면 인웅쌤 → 지애, − 면 지애 → 인웅쌤
-    const jiae = jiaeLesson + transferToJiae;
-    const inung = inungLesson - transferToJiae;
+    const jiae = jiaeRegular + jiaeEnsemble + transferToJiae;
+    const inung = inungRegular + inungEnsemble - transferToJiae;
     const grand = jiae + inung; // = lessonBase (입금 확인 금액)
 
     return {
       students, paid, unpaid, exempt, paidAmt, unpaidAmt, exemptAmt, total, lessonBase, pct,
       ratio, homeFee, manageFee, baseExtra, customJiae, customInung,
-      jiaeLesson, inungLesson, jiae, inung, extraToJiae, transferToJiae, grand
+      ensembleAmt, ensembleWanted, ensembleCapped, regularPaidAmt,
+      ensembleRows, ensemblePaidRows, ensembleHeldRows, ensembleSessions, ensembleHeldAmt, legacyItems, legacyExcluded,
+      jiaeRegular, inungRegular, jiaeEnsemble, inungEnsemble,
+      jiae, inung, extraToJiae, transferToJiae, grand
     };
   }, [data]);
 
@@ -541,6 +668,7 @@ function FeePageActive({ year, month }) {
   }, [data.students, filter, query]);
 
   const visibleSum = visibleStudents.reduce((a, s) => a + (Number(s.rate) || 0), 0);
+  const visibleEnsemble = visibleStudents.reduce((a, s) => a + ensembleAmountOf(s), 0);
 
   // ── 학생 조작 ──
   const updateStudent = (id, patch) =>
@@ -652,17 +780,20 @@ function FeePageActive({ year, month }) {
           <div className="fee-stat-icon">💰</div>
           <div className="fee-stat-label">이번 달 정산 합계</div>
           <div className="fee-stat-value">{num(calc.grand)}<span className="unit">원</span></div>
-          <div className="fee-stat-sub">실입금 {num(calc.lessonBase)} 그대로 배분</div>
+          <div className="fee-stat-sub">실입금 {num(calc.lessonBase)} · 합주 {num(calc.ensembleAmt)} 분리</div>
         </div>
       </div>
-
       {/* 안내 띠 */}
       <div className="fee-notice">
         <div className="fee-notice-title">💰 실제 단가 반영 · {Number(month)}월 안내</div>
         <p>
           <b>1시간 주 1회 160,000원</b> · <b>40분 주 2회 210,000원</b> · <b>1시간 주 2회 260,000원</b> 기준입니다.
           한수연 <b>150,000원</b>(1만 원 할인)처럼 학생별 단가는 표에서 바로 고칠 수 있어요.
-          배분은 <b>지애 {calc.ratio}% · 인웅쌤 {100 - calc.ratio}%</b>로 나눈 뒤, 홈페이지 개발·관리비와 학생 관리비 같은 추가 정산은
+          인웅쌤이 진행한 <b>합주·앙상블</b>은 학생 줄의 <b>「인웅쌤 합주」 횟수</b>로 넣으면
+          <b>회당 단가(월 레슨비 ÷ 4·8) × 횟수</b>로 자동 계산되어 입금 확인 금액에서 먼저 떼어지고,
+          그 금액은 <b>지애 20% · 인웅쌤 80%</b>로 나뉩니다.
+          나머지 기본 레슨비는 <b>지애 {calc.ratio}% · 인웅쌤 {100 - calc.ratio}%</b>로 나눕니다.
+          홈페이지 개발·관리비와 학생 관리비 같은 추가 정산은
           <b> 인웅쌤이 가져갈 몫에서 차감</b>해 지애 님 몫에 더합니다. 없는 돈을 더하는 게 아니라 두 사람 몫 사이에서 옮기는 것이라,
           두 사람 몫을 합하면 언제나 입금 확인 금액과 똑같습니다.
           레슨비 배분은 <b>입금 확인된 금액만</b> 기준으로 나누며, 미확인·면제는 배분에서 빠집니다(입금 확인되면 바로 반영).
@@ -675,7 +806,7 @@ function FeePageActive({ year, month }) {
       <div className="fee-card">
         <div className="fee-card-head">
           <h3>👥 학생별 정산 <span className="fee-hint">{visibleStudents.length === data.students.length ? `${data.students.length}명 전원` : `${visibleStudents.length}명 표시`}</span></h3>
-          <span className="fee-legend">배지를 누르면 확인 창에서 미확인 → 입금완료 → 면제 · 단가는 눌러서 바로 수정 · 회차는 +/−로 기록</span>
+          <span className="fee-legend">배지로 입금 상태 · 단가·회차·합주 횟수는 각 칸에서 +/−</span>
         </div>
 
         <div className="fee-rate-box">
@@ -735,6 +866,7 @@ function FeePageActive({ year, month }) {
                 <th>수업 형태</th>
                 <th className="fee-col-sess">진행 회차</th>
                 <th className="fee-col-rate">레슨비</th>
+                <th className="fee-col-ens">🎸 인웅쌤 합주</th>
                 <th>입금 상태</th>
                 <th>입금일</th>
                 <th>메모</th>
@@ -744,7 +876,7 @@ function FeePageActive({ year, month }) {
             <tbody>
               {visibleStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="fee-empty">조건에 맞는 학생이 없어요. 필터를 바꾸거나 검색어를 지워 보세요.</td>
+                  <td colSpan={11} className="fee-empty">조건에 맞는 학생이 없어요. 필터를 바꾸거나 검색어를 지워 보세요.</td>
                 </tr>
               ) : (
                 visibleStudents.map((s) => (
@@ -771,6 +903,12 @@ function FeePageActive({ year, month }) {
                         />
                         <span>원</span>
                       </label>
+                    </td>
+                    <td className="fee-col-ens">
+                      <EnsembleCounter
+                        student={s}
+                        onChange={(count) => updateStudent(s.id, { ensembleCount: count })}
+                      />
                     </td>
                     <td><StatusButton status={s.status} onClick={() => requestStatusChange(s)} /></td>
                     <td className={`fee-cell-date${s.status === 'paid' ? '' : ' none'}`}>
@@ -806,6 +944,7 @@ function FeePageActive({ year, month }) {
               <tr>
                 <td colSpan={4} className="fee-foot-label">표시 {visibleStudents.length}명 · 합계</td>
                 <td className="fee-col-rate fee-foot-amount">{won(visibleSum)}</td>
+                <td className="fee-col-ens fee-foot-amount">{won(visibleEnsemble)}</td>
                 <td colSpan={5} />
               </tr>
             </tfoot>
@@ -839,6 +978,13 @@ function FeePageActive({ year, month }) {
                   <span className="fee-student-sess-label">진행 회차</span>
                   <SessionCounter student={s} onChange={(sessions) => updateStudent(s.id, { sessions })} />
                 </div>
+                <div className="fee-student-ens">
+                  <span className="fee-student-ens-label">🎸 인웅쌤 합주</span>
+                  <EnsembleCounter
+                    student={s}
+                    onChange={(count) => updateStudent(s.id, { ensembleCount: count })}
+                  />
+                </div>
                 <div className="fee-student-bottom">
                   <label className="fee-rate">
                     <input
@@ -869,7 +1015,7 @@ function FeePageActive({ year, month }) {
               </div>
             ))
           )}
-          <div className="fee-mobile-total">표시 {visibleStudents.length}명 · 합계 <b>{won(visibleSum)}</b></div>
+          <div className="fee-mobile-total">표시 {visibleStudents.length}명 · 레슨비 합계 <b>{won(visibleSum)}</b> · 합주 <b>{won(visibleEnsemble)}</b></div>
         </div>
       </div>
 
@@ -881,29 +1027,40 @@ function FeePageActive({ year, month }) {
             <span className="fee-hint">{ymLabel}</span>
           </div>
 
-          <div className="fee-pay-lines">
-            <div className="fee-pay-line"><span>청구 합계 (면제 제외) <small>참고</small></span><b>{won(calc.total)}</b></div>
-            <div className="fee-pay-line paid"><span>입금 확인 <small>배분 기준</small></span><b>{won(calc.paidAmt)}</b></div>
-            <div className="fee-pay-line unpaid"><span>아직 미확인 <small>배분 제외</small></span><b>{won(calc.unpaidAmt)}</b></div>
-            <div className="fee-pay-line"><span>면제</span><b>{won(calc.exemptAmt)}{calc.exempt.length ? ` (${calc.exempt.length}명)` : ''}</b></div>
-            <div className="fee-pay-line extra">
-              <span>추가 정산 <small>{calc.transferToJiae === 0 ? '이동 없음' : (calc.transferToJiae > 0 ? '인웅쌤 몫에서 지애 님 몫으로' : '지애 님 몫에서 인웅쌤 몫으로')}</small></span>
-              <b>{calc.transferToJiae === 0 ? won(0) : signed(Math.abs(calc.transferToJiae))}</b>
+          {/* 핵심 흐름 — 입금 확인 금액이 기본 레슨비(6:4)와 인웅쌤 합주(2:8)로 갈라진다 */}
+          <div className="fee-flow">
+            <div className="fee-flow-main">
+              <span>입금 확인</span>
+              <b>{won(calc.paidAmt)}</b>
             </div>
-            <div className="fee-pay-line grand"><span>최종 정산 합계 <small>입금 확인 금액과 동일</small></span><b>{won(calc.grand)}</b></div>
+            <span className="fee-flow-op">=</span>
+            <div className="fee-flow-part regular">
+              <span>합주 제외 기본 <em>{calc.ratio}:{100 - calc.ratio}</em></span>
+              <b>{won(calc.regularPaidAmt)}</b>
+            </div>
+            <span className="fee-flow-op">+</span>
+            <div className="fee-flow-part ens">
+              <span>인웅쌤 합주 <em>2:8</em></span>
+              <b>{won(calc.ensembleAmt)}</b>
+            </div>
           </div>
 
-          <div className="fee-progress"><i style={{ width: `${calc.pct}%` }} /></div>
+          <div className="fee-flow-foot">
+            <span className="fee-flow-extra">
+              추가 정산 <b>{calc.transferToJiae === 0 ? won(0) : signed(calc.transferToJiae)}</b>
+              {calc.transferToJiae !== 0 ? (
+                <em>{calc.transferToJiae > 0 ? '인웅쌤 몫에서 지애 님 몫으로' : '지애 님 몫에서 인웅쌤 몫으로'}</em>
+              ) : null}
+            </span>
+            {calc.unpaidAmt ? <span className="fee-flow-note">미확인 {won(calc.unpaidAmt)}은 빼고 계산</span> : null}
+          </div>
 
-          <div className="fee-split">
-            <div className="fee-split-head">
-              <span>배분</span>
-              <span className="fee-tip">지애 {calc.ratio}% · 인웅쌤 {100 - calc.ratio}% · 입금 확인 금액 기준</span>
-            </div>
-
-            <div className="fee-split-row">
-              <span className="fee-who">
-                <span className="fee-avatar jiae">지</span>지애 님
+          {/* 두 사람 최종 몫 — 이 화면의 결론 */}
+          <div className="fee-people">
+            <div className="fee-person jiae">
+              <div className="fee-person-head">
+                <span className="fee-avatar jiae">지</span>
+                <b className="fee-person-name">지애 님</b>
                 <span className="fee-ratio-wrap">
                   <input
                     className="fee-ratio-input"
@@ -917,225 +1074,310 @@ function FeePageActive({ year, month }) {
                   />
                   %
                 </span>
-              </span>
-              <span className="fee-split-amt">
-                <b>{won(calc.jiae)}</b>
-                <small>
-                  레슨비 {calc.ratio}% {won(calc.jiaeLesson)}
-                  {calc.transferToJiae !== 0 ? <><br />추가 정산 {signed(calc.transferToJiae)} <span className="fee-move">({calc.transferToJiae > 0 ? '인웅쌤 몫에서' : '인웅쌤 몫으로'})</span></> : null}
-                </small>
-              </span>
-            </div>
-
-            <div className="fee-split-row">
-              <span className="fee-who">
-                <span className="fee-avatar inung">인</span>인웅쌤
-                <span className="fee-ratio-fixed">{100 - calc.ratio}%</span>
-              </span>
-              <span className="fee-split-amt">
-                <b>{won(calc.inung)}</b>
-                <small>
-                  레슨비 {100 - calc.ratio}% {won(calc.inungLesson)}
-                  {calc.transferToJiae !== 0 ? <><br />추가 정산 {signed(-calc.transferToJiae)} <span className="fee-move">({calc.transferToJiae > 0 ? '지애 님 몫으로' : '지애 님 몫에서'})</span></> : null}
-                </small>
-              </span>
-            </div>
-
-            <div className="fee-extra">
-              <div className="fee-extra-title">
-                <span>추가 정산 <em>{calc.transferToJiae >= 0 ? '인웅쌤 몫에서 차감해 지애 님 몫에 더함' : '지애 님 몫에서 차감해 인웅쌤 몫에 더함'}</em></span>
-                <span className="fee-tag">몫 사이 이동</span>
               </div>
+              <div className="fee-person-amt">{won(calc.jiae)}</div>
+              <ul className="fee-person-lines">
+                <li><span>기본 {calc.ratio}%</span><b>{won(calc.jiaeRegular)}</b></li>
+                <li className="ens"><span>합주 20%</span><b>{won(calc.jiaeEnsemble)}</b></li>
+                <li className="extra"><span>추가 정산</span><b>{calc.transferToJiae === 0 ? won(0) : signed(calc.transferToJiae)}</b></li>
+              </ul>
+            </div>
 
-              <div className="fee-extra-row">
-                <span>홈페이지 개발·관리비 <em>고정</em></span>
+            <div className="fee-person inung">
+              <div className="fee-person-head">
+                <span className="fee-avatar inung">인</span>
+                <b className="fee-person-name">인웅쌤</b>
+                <span className="fee-ratio-fixed">{100 - calc.ratio}%</span>
+              </div>
+              <div className="fee-person-amt">{won(calc.inung)}</div>
+              <ul className="fee-person-lines">
+                <li><span>기본 {100 - calc.ratio}%</span><b>{won(calc.inungRegular)}</b></li>
+                <li className="ens"><span>합주 80%</span><b>{won(calc.inungEnsemble)}</b></li>
+                <li className={`extra${calc.transferToJiae > 0 ? ' minus' : ''}`}><span>추가 정산</span><b>{calc.transferToJiae === 0 ? won(0) : signed(-calc.transferToJiae)}</b></li>
+              </ul>
+            </div>
+          </div>
+
+          {/* 인웅쌤 합주·앙상블 — 기본은 접힘, 누르면 학생별 내역이 펼쳐진다 */}
+          <div className={`fee-ens-box${ensOpen ? ' open' : ''}`}>
+            <button
+              type="button"
+              className="fee-ens-toggle"
+              aria-expanded={ensOpen}
+              onClick={() => setEnsOpen((v) => !v)}
+            >
+              <span className="fee-ens-toggle-title">🎸 인웅쌤 합주·앙상블</span>
+              <span className="fee-ens-toggle-meta">
+                {calc.ensembleRows.length ? (
+                  <>
+                    총 <b>{won(calc.ensembleAmt)}</b>
+                    <i>·</i> 인웅쌤(80%) <b>{won(calc.inungEnsemble)}</b>
+                    <i>·</i>
+                    <span className="fee-ens-jiae">
+                      지애쌤(20%) <b>{won(calc.jiaeEnsemble)}</b>
+                    </span>
+                    <i>·</i> {calc.ensemblePaidRows.length}명 {calc.ensembleSessions}회
+                    {calc.ensembleHeldRows.length ? (
+                      <em className="fee-ens-held">· 미확인 {calc.ensembleHeldRows.length}명 제외</em>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="fee-ens-none">이번 달 합주 없음</span>
+                )}
+              </span>
+              <ChevronDown size={16} className="fee-ens-caret" aria-hidden="true" />
+            </button>
+
+            {ensOpen ? (
+              <div className="fee-ens-body">
+                {calc.ensemblePaidRows.length ? (
+                  <div className="fee-ens-chips">
+                    {calc.ensemblePaidRows.map((row) => (
+                      <span className="fee-ens-chip" key={row.student.id}>
+                        <b>{row.student.name}</b>
+                        <em>{num(row.per)} × {row.count}회</em>
+                        <strong>{won(row.amount)}</strong>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="fee-ens-hint">
+                    학생 줄의 「🎸 인웅쌤 합주」에서 <b>+</b>를 누르면 이번 달 참여 횟수가 들어가고, 회당 단가 × 횟수로 바로 계산됩니다.
+                  </p>
+                )}
+
+                <input
+                  className="fee-ens-note"
+                  type="text"
+                  value={data.ensembleNote || ''}
+                  onChange={(e) => apply((d) => ({ ...d, ensembleNote: e.target.value }))}
+                  placeholder="메모 예: 성인 앙상블 11/14·11/21 3명 + 학생 합주 11/21·11/28 출석"
+                  aria-label="합주·앙상블 메모"
+                />
+
+                {calc.ensembleHeldRows.length ? (
+                  <p className="fee-ens-warn">
+                    미확인 학생 {calc.ensembleHeldRows.map((row) => `${row.student.name} ${row.count}회`).join(' · ')}
+                    {' '}({won(calc.ensembleHeldAmt)})는 실입금이 아니어서 합계에서 뺐어요. 입금완료로 바꾸면 바로 들어갑니다.
+                  </p>
+                ) : null}
+                {calc.ensembleCapped ? (
+                  <p className="fee-ens-warn">
+                    합주 합계 {won(calc.ensembleWanted)}이 입금 확인 금액 {won(calc.paidAmt)}보다 커서 {won(calc.ensembleAmt)}으로 계산했어요.
+                  </p>
+                ) : null}
+                {!calc.ensembleAmt ? (
+                  <p className="fee-ens-hint">합주 횟수가 0회면 예전처럼 기본 레슨비 {calc.ratio}:{100 - calc.ratio}로만 나뉩니다.</p>
+                ) : null}
+                {calc.legacyExcluded.length ? (
+                  <p className="fee-ens-hint">
+                    예전에 추가 항목으로 넣어 둔 합주 8:2 차액({won(calc.legacyExcluded.reduce((a, i) => a + (Number(i.amount) || 0), 0))})은
+                    이제 위 횟수로 자동 계산되므로 <b>합산에서 빼 두었습니다</b>(두 번 빠지지 않게).
+                  </p>
+                ) : null}
+                {Number(data.ensembleFee) > 0 ? (
+                  <p className="fee-ens-hint">
+                    예전 방식으로 직접 적어 둔 합주 금액 {won(data.ensembleFee)}은 이제 쓰지 않아요(학생별 횟수로 계산).{' '}
+                    <button
+                      type="button"
+                      className="fee-link-btn"
+                      onClick={() => apply((d) => ({ ...d, ensembleFee: 0 }))}
+                    >
+                      저장된 금액 지우기
+                    </button>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="fee-extra">
+            <div className="fee-extra-title">
+              <span>추가 정산 <em>{calc.transferToJiae >= 0 ? '인웅쌤 몫에서 차감해 지애 님 몫에 더함' : '지애 님 몫에서 차감해 인웅쌤 몫에 더함'}</em></span>
+              <span className="fee-tag">몫 사이 이동</span>
+            </div>
+
+            <div className="fee-extra-row">
+              <span>홈페이지 개발·관리비 <em>고정</em></span>
+              <label className="fee-money-input">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={num(data.homeFee.amount)}
+                  onChange={(e) => apply((d) => ({ ...d, homeFee: { amount: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
+                  aria-label="홈페이지 개발·관리비"
+                />
+                <span>원</span>
+              </label>
+            </div>
+
+            <div className="fee-extra-row">
+              <span>
+                학생 관리비{' '}
+                <button
+                  type="button"
+                  className={`fee-mode-toggle${manageAuto ? ' on' : ''}`}
+                  onClick={() => apply((d) => ({
+                    ...d,
+                    manageFee: {
+                      ...d.manageFee,
+                      mode: d.manageFee.mode === 'auto' ? 'manual' : 'auto',
+                      amount: d.manageFee.mode === 'auto'
+                        ? d.students.length * (Number(d.manageFee.unit) || 0)
+                        : d.manageFee.amount
+                    }
+                  }))}
+                  title="자동(수강생 수 × 단가)과 직접 입력을 전환합니다"
+                >
+                  {manageAuto ? '자동' : '직접 입력'}
+                </button>
+              </span>
+              {manageAuto ? (
                 <label className="fee-money-input">
                   <input
                     type="text"
                     inputMode="numeric"
-                    value={num(data.homeFee.amount)}
-                    onChange={(e) => apply((d) => ({ ...d, homeFee: { amount: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
-                    aria-label="홈페이지 개발·관리비"
+                    value={num(data.manageFee.unit)}
+                    onChange={(e) => apply((d) => ({ ...d, manageFee: { ...d.manageFee, unit: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
+                    aria-label="학생 1명당 관리비"
                   />
-                  <span>원</span>
+                  <span>원 × {data.students.length}명</span>
                 </label>
-              </div>
-
-              <div className="fee-extra-row">
-                <span>
-                  학생 관리비{' '}
-                  <button
-                    type="button"
-                    className={`fee-mode-toggle${manageAuto ? ' on' : ''}`}
-                    onClick={() => apply((d) => ({
-                      ...d,
-                      manageFee: {
-                        ...d.manageFee,
-                        mode: d.manageFee.mode === 'auto' ? 'manual' : 'auto',
-                        amount: d.manageFee.mode === 'auto'
-                          ? d.students.length * (Number(d.manageFee.unit) || 0)
-                          : d.manageFee.amount
-                      }
-                    }))}
-                    title="자동(수강생 수 × 단가)과 직접 입력을 전환합니다"
-                  >
-                    {manageAuto ? '자동' : '직접 입력'}
-                  </button>
-                </span>
-                {manageAuto ? (
-                  <label className="fee-money-input">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={num(data.manageFee.unit)}
-                      onChange={(e) => apply((d) => ({ ...d, manageFee: { ...d.manageFee, unit: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
-                      aria-label="학생 1명당 관리비"
-                    />
-                    <span>원 × {data.students.length}명</span>
-                  </label>
-                ) : (
-                  <label className="fee-money-input">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={num(data.manageFee.amount)}
-                      onChange={(e) => apply((d) => ({ ...d, manageFee: { ...d.manageFee, amount: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
-                      aria-label="학생 관리비 직접 입력"
-                    />
-                    <span>원</span>
-                  </label>
-                )}
-              </div>
-
-              <div className="fee-extra-row sub">
-                <span>고정 항목 합계</span>
-                <b>{signed(calc.baseExtra)}</b>
-              </div>
-
-              {data.items.length > 0 ? (
-                <div className="fee-item-list">
-                  {data.items.map((it) => (
-                    <div className="fee-item-row" key={it.id}>
-                      <input
-                        className="fee-item-label"
-                        type="text"
-                        value={it.label}
-                        onChange={(e) => updateItem(it.id, { label: e.target.value })}
-                        aria-label="항목 이름"
-                      />
-                      <select
-                        className="fee-item-target"
-                        value={it.target}
-                        onChange={(e) => updateItem(it.id, { target: e.target.value })}
-                        aria-label="정산 대상"
-                        title="지애 님 항목은 인웅쌤 몫에서 차감해 지애 님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
-                      >
-                        <option value="jiae">지애 님</option>
-                        <option value="inung">인웅쌤</option>
-                      </select>
-                      <label className="fee-money-input item">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={num(Math.abs(it.amount))}
-                          onChange={(e) => {
-                            const abs = Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0;
-                            updateItem(it.id, { amount: it.amount < 0 ? -abs : abs });
-                          }}
-                          aria-label="항목 금액"
-                        />
-                        <span>원</span>
-                      </label>
-                      <button
-                        type="button"
-                        className={`fee-sign-btn ${it.amount < 0 ? 'minus' : 'plus'}`}
-                        onClick={() => updateItem(it.id, { amount: -it.amount })}
-                        title="+ / - 전환"
-                      >
-                        {it.amount < 0 ? '차감' : '추가'}
-                      </button>
-                      <button
-                        type="button"
-                        className="fee-icon-btn danger"
-                        onClick={() => deleteItem(it.id)}
-                        title="항목 삭제"
-                        aria-label={`${it.label} 삭제`}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-
-              <div className="fee-item-add">
-                <input
-                  className="fee-item-label"
-                  type="text"
-                  placeholder="예: 인웅쌤 추가 수업비, 기타 정산"
-                  value={newItem.label}
-                  onChange={(e) => setNewItem((p) => ({ ...p, label: e.target.value }))}
-                  aria-label="새 항목 이름"
-                />
-                <select
-                  className="fee-item-target"
-                  value={newItem.target}
-                  onChange={(e) => setNewItem((p) => ({ ...p, target: e.target.value }))}
-                  aria-label="새 항목 대상"
-                  title="지애 님 항목은 인웅쌤 몫에서 차감해 지애 님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
-                >
-                  <option value="jiae">지애 님</option>
-                  <option value="inung">인웅쌤</option>
-                </select>
-                <label className="fee-money-input item">
+              ) : (
+                <label className="fee-money-input">
                   <input
                     type="text"
                     inputMode="numeric"
-                    placeholder="0"
-                    value={newItem.amount ? num(Number(newItem.amount)) : ''}
-                    onChange={(e) => setNewItem((p) => ({ ...p, amount: e.target.value.replace(/[^\d]/g, '').slice(0, 9) }))}
-                    aria-label="새 항목 금액"
+                    value={num(data.manageFee.amount)}
+                    onChange={(e) => apply((d) => ({ ...d, manageFee: { ...d.manageFee, amount: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
+                    aria-label="학생 관리비 직접 입력"
                   />
                   <span>원</span>
                 </label>
-                <select
-                  className="fee-item-sign"
-                  value={newItem.sign}
-                  onChange={(e) => setNewItem((p) => ({ ...p, sign: e.target.value }))}
-                  aria-label="추가 또는 차감"
-                >
-                  <option value="-">− 차감</option>
-                  <option value="+">+ 추가</option>
-                </select>
-                <button type="button" className="fee-btn outline small" onClick={handleAddItem}>
-                  <Plus size={13} />
-                  추가
-                </button>
-              </div>
-
-              <div className="fee-extra-row sum">
-                <span>추가 정산 반영 합계 <em>{calc.transferToJiae >= 0 ? '인웅쌤 몫에서 차감' : '지애 님 몫에서 차감'}</em></span>
-                <b>{signed(calc.transferToJiae)}</b>
-              </div>
+              )}
             </div>
 
-            <div className="fee-final">
-              <span className="fee-final-label">최종 정산 합계</span>
-              <span className="fee-final-amounts">
-                <span>지애<b>{won(calc.jiae)}</b></span>
-                <span>인웅쌤<b>{won(calc.inung)}</b></span>
-                <span>합계<b>{won(calc.grand)}</b></span>
-              </span>
+            <div className="fee-extra-row sub">
+              <span>고정 항목 합계</span>
+              <b>{signed(calc.baseExtra)}</b>
             </div>
 
-            <div className="fee-split-foot">
-              레슨비 {won(calc.lessonBase)}(입금 확인 기준)을 {calc.ratio}:{100 - calc.ratio} 비율로 나누고
-              {calc.transferToJiae !== 0 ? `, 추가 정산 ${signed(Math.abs(calc.transferToJiae))}을 ${calc.transferToJiae > 0 ? '인웅쌤 몫에서 지애 님 몫으로' : '지애 님 몫에서 인웅쌤 몫으로'} 옮겨` : ''} 두 사람 몫 합계가 입금 확인 금액 {won(calc.grand)}과 같습니다
-              {calc.unpaidAmt ? ` · 미확인 ${won(calc.unpaidAmt)}은 배분 제외` : ''}
-              {calc.inung < 0 ? ' · 입금 확인 전이라 인웅쌤 몫이 마이너스로 보일 수 있어요(입금이 확인되면 바로 정상으로 돌아옵니다)' : ''}
-              {' '}· 비율·단가·인원을 바꾸면 바로 다시 계산됩니다
+            {data.items.length > 0 ? (
+              <div className="fee-item-list">
+                {data.items.map((it) => {
+                  const legacy = calc.legacyExcluded.some((x) => x.id === it.id);
+                  return (
+                  <div className={`fee-item-row${legacy ? ' legacy' : ''}`} key={it.id}>
+                    <input
+                      className="fee-item-label"
+                      type="text"
+                      value={it.label}
+                      onChange={(e) => updateItem(it.id, { label: e.target.value })}
+                      aria-label="항목 이름"
+                    />
+                    <select
+                      className="fee-item-target"
+                      value={it.target}
+                      onChange={(e) => updateItem(it.id, { target: e.target.value })}
+                      aria-label="정산 대상"
+                      title="지애 님 항목은 인웅쌤 몫에서 차감해 지애 님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
+                    >
+                      <option value="jiae">지애 님</option>
+                      <option value="inung">인웅쌤</option>
+                    </select>
+                    {legacy ? <span className="fee-item-badge">자동 계산 · 합산 제외</span> : null}
+                    <label className="fee-money-input item">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={num(Math.abs(it.amount))}
+                        onChange={(e) => {
+                          const abs = Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0;
+                          updateItem(it.id, { amount: it.amount < 0 ? -abs : abs });
+                        }}
+                        aria-label="항목 금액"
+                      />
+                      <span>원</span>
+                    </label>
+                    <button
+                      type="button"
+                      className={`fee-sign-btn ${it.amount < 0 ? 'minus' : 'plus'}`}
+                      onClick={() => updateItem(it.id, { amount: -it.amount })}
+                      title="+ / - 전환"
+                    >
+                      {it.amount < 0 ? '차감' : '추가'}
+                    </button>
+                    <button
+                      type="button"
+                      className="fee-icon-btn danger"
+                      onClick={() => deleteItem(it.id)}
+                      title="항목 삭제"
+                      aria-label={`${it.label} 삭제`}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            <div className="fee-item-add">
+              <input
+                className="fee-item-label"
+                type="text"
+                placeholder="예: 인웅쌤 추가 수업비, 기타 정산"
+                value={newItem.label}
+                onChange={(e) => setNewItem((p) => ({ ...p, label: e.target.value }))}
+                aria-label="새 항목 이름"
+              />
+              <select
+                className="fee-item-target"
+                value={newItem.target}
+                onChange={(e) => setNewItem((p) => ({ ...p, target: e.target.value }))}
+                aria-label="새 항목 대상"
+                title="지애 님 항목은 인웅쌤 몫에서 차감해 지애 님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
+              >
+                <option value="jiae">지애 님</option>
+                <option value="inung">인웅쌤</option>
+              </select>
+              <label className="fee-money-input item">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={newItem.amount ? num(Number(newItem.amount)) : ''}
+                  onChange={(e) => setNewItem((p) => ({ ...p, amount: e.target.value.replace(/[^\d]/g, '').slice(0, 9) }))}
+                  aria-label="새 항목 금액"
+                />
+                <span>원</span>
+              </label>
+              <select
+                className="fee-item-sign"
+                value={newItem.sign}
+                onChange={(e) => setNewItem((p) => ({ ...p, sign: e.target.value }))}
+                aria-label="추가 또는 차감"
+              >
+                <option value="-">− 차감</option>
+                <option value="+">+ 추가</option>
+              </select>
+              <button type="button" className="fee-btn outline small" onClick={handleAddItem}>
+                <Plus size={13} />
+                추가
+              </button>
+            </div>
+
+            <div className="fee-extra-row sum">
+              <span>추가 정산 반영 합계 <em>{calc.transferToJiae >= 0 ? '인웅쌤 몫에서 차감' : '지애 님 몫에서 차감'}</em></span>
+              <b>{signed(calc.transferToJiae)}</b>
             </div>
           </div>
+
+
+          <p className="fee-foot-note">
+            두 사람 몫을 합하면 입금 확인 {won(calc.grand)}과 같습니다 · 비율·단가·인원을 바꾸면 바로 다시 계산됩니다
+            {calc.inung < 0 ? ' · 입금 확인 전이라 인웅쌤 몫이 마이너스로 보일 수 있어요(입금이 확인되면 바로 정상으로 돌아옵니다)' : ''}
+          </p>
         </div>
       </div>
 

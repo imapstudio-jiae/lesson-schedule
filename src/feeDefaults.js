@@ -7,6 +7,36 @@ export const DEFAULT_RATIO = 60; // 지애 님 배분 비율(%)
 export const DEFAULT_HOME_FEE = 100000; // 홈페이지 개발·관리비
 export const DEFAULT_MANAGE_UNIT = 10000; // 학생 1명당 관리비
 export const DEFAULT_SESSION_GOAL = 4; // 횟수 차감(4회권) 기본 목표 회차
+export const MAX_ENSEMBLE_COUNT = 8; // 한 달 인웅쌤 합주 참여 횟수 상한
+
+// ── 회당 단가 기준 ──
+// 월 레슨비를 그 달 수업 횟수로 나눈 값이 합주 1회 금액이 된다.
+//   주 1회(월 4회) : 160,000 ÷ 4 = 40,000 / 150,000 ÷ 4 = 37,500
+//   주 2회(월 8회) : 210,000 ÷ 8 = 26,250 / 260,000 ÷ 8 = 32,500
+// 단가가 정해진 금액과 같으면 그 기준(÷4·÷8)을 먼저 쓰고, 그 밖의 금액은 수업 주기로 정한다.
+const RATE_SESSION_DIVISOR = { 150000: 4, 160000: 4, 210000: 8, 260000: 8 };
+
+// 2026년 11월 실제 인웅쌤 진행 합주·앙상블 참여 횟수
+//   성인 앙상블 2회(11/14·11/21) : 김재용 · 박은정 · 최수연
+//   학생 합주 11/21·11/28 출석 : 이안 · 김준오 · 박준희 · 최성현 · 박채린
+//   학생 합주 11/21만 출석 : 정유나 · 한수연
+// 새로 입력하지 않아도 11월은 실제 횟수로 계산되고, 화면에서 고치면 그 값이 저장된다.
+const NOVEMBER_ENSEMBLE_COUNTS = {
+  김재용: 2,
+  박은정: 2,
+  최수연: 2,
+  이안: 2,
+  김준오: 2,
+  박준희: 2,
+  최성현: 2,
+  박채린: 2,
+  정유나: 1,
+  한수연: 1
+};
+
+function defaultEnsembleCount(ym, name) {
+  return ym === '2026-11' ? (NOVEMBER_ENSEMBLE_COUNTS[name] ?? 0) : 0;
+}
 
 // 예전 저장 데이터의 이름 오타 보정 (김유나 → 정유나)
 const LEGACY_NAME_FIX = { 김유나: '정유나' };
@@ -87,6 +117,8 @@ function buildStudents(ym) {
     schedule: (isDecember && DECEMBER_TIMES[r.name]) || r.schedule,
     memo: isDecember ? (DECEMBER_OVERRIDES[r.name] ?? r.memo) : r.memo,
     sessions: defaultSessions(r.trackSessions),
+    ensembleCount: defaultEnsembleCount(ym, r.name),
+    ensembleDivisor: null,
     status: 'unpaid',
     paidDate: ''
   }));
@@ -103,13 +135,50 @@ function buildFreshMonthStudents() {
     schedule: r.schedule,
     memo: '',
     sessions: defaultSessions(r.trackSessions),
+    ensembleCount: 0,
+    ensembleDivisor: null,
     status: 'unpaid',
     paidDate: ''
   }));
 }
 
+// ── 합주 횟수 · 회당 단가 계산 ──
+export function clampEnsembleCount(value) {
+  const n = Math.round(Number(value) || 0);
+  return Math.max(0, Math.min(MAX_ENSEMBLE_COUNT, n));
+}
+
+export function sessionDivisorOf(student) {
+  const override = Number(student?.ensembleDivisor);
+  if (override === 4 || override === 8) return override;
+  const rate = Number(student?.rate) || 0;
+  if (RATE_SESSION_DIVISOR[rate]) return RATE_SESSION_DIVISOR[rate];
+  return String(student?.freq || '').includes('주 2회') ? 8 : 4;
+}
+
+export function perSessionRateOf(student) {
+  const rate = Number(student?.rate) || 0;
+  return Math.round(rate / sessionDivisorOf(student));
+}
+
+export function ensembleCountOf(student) {
+  return clampEnsembleCount(student?.ensembleCount);
+}
+
+export function ensembleAmountOf(student) {
+  return perSessionRateOf(student) * ensembleCountOf(student);
+}
+
+// 예전에 「추가/차감 항목」으로 넣어 둔 합주 8:2 차액 줄 — 이제 학생별 횟수로 자동 계산되므로
+// 알아보고 합산에서 빼 두어 두 번 빠지지 않게 한다.
+export function isLegacyEnsembleItem(item) {
+  const label = String(item?.label || '');
+  if (item?.target !== 'inung') return false;
+  return /합주|앙상블/.test(label) && /8\s*[:：]\s*2/.test(label);
+}
+
 export const MONTH_NOTES = {
-  '2026-11': '11월 기준 명단입니다. 성인 앙상블(최수연·박은정·김재용)과 학생 합주2(토 13:00)는 따로 금액을 잡지 않고 해당 학생 행에 ‘포함’으로 표시해 중복 청구가 없습니다.',
+  '2026-11': '11월 기준 명단입니다. 인웅쌤이 진행한 성인 앙상블과 학생 합주는 학생별 「인웅쌤 합주」 횟수로 넣으면 회당 단가(월 레슨비÷4·÷8)로 자동 계산되어 기본 레슨비에서 먼저 빠집니다.',
   '2026-12': '12월 예정 명단입니다. 12/5(토)·12/12(토) 성인 그룹 수업이 15:10~16:10으로 잡히고, 12/12(토) 성인 앙상블은 음악회로 진행됩니다.'
 };
 
@@ -128,6 +197,9 @@ export function defaultFeeData(ym) {
     homeFee: { amount: DEFAULT_HOME_FEE },
     manageFee: { mode: 'auto', unit: DEFAULT_MANAGE_UNIT, amount: students.length * DEFAULT_MANAGE_UNIT },
     items: [], // { id, label, target: 'jiae' | 'inung', amount: ± }
+    // 인웅쌤이 진행한 합주·앙상블 금액 — 기본 레슨비(6:4)에서 먼저 떼어 2:8(지애 20 : 인웅쌤 80)로 나눈다.
+    ensembleFee: 0,
+    ensembleNote: '',
     students,
     note: MONTH_NOTES[ym] ?? '',
     updatedAt: 0
@@ -145,6 +217,7 @@ export function normalizeFeeData(raw, ym) {
         const tracked = s.sessions?.enabled === true || (!s.sessions && ROSTER[i]?.trackSessions);
         const done = Math.max(0, Math.round(Number(s.sessions?.done) || 0));
         const goal = Math.max(1, Math.round(Number(s.sessions?.goal) || DEFAULT_SESSION_GOAL));
+        const divisor = Number(s.ensembleDivisor);
         return {
           id: s.id || makeId('stu', i),
           name,
@@ -154,6 +227,9 @@ export function normalizeFeeData(raw, ym) {
           schedule: s.schedule || '',
           memo: s.memo || '',
           sessions: { enabled: tracked, done, goal },
+          // 저장된 값이 없으면 11월은 실제 참여 횟수, 다른 달은 0회에서 시작
+          ensembleCount: s.ensembleCount == null ? defaultEnsembleCount(ym, name) : clampEnsembleCount(s.ensembleCount),
+          ensembleDivisor: divisor === 4 || divisor === 8 ? divisor : null,
           status: s.status === 'paid' || s.status === 'exempt' ? s.status : 'unpaid',
           paidDate: s.paidDate || ''
         };
@@ -185,6 +261,10 @@ export function normalizeFeeData(raw, ym) {
             amount: Number(it.amount) || 0
           }))
       : [],
+    ensembleFee: Number.isFinite(Number(raw.ensembleFee)) && Number(raw.ensembleFee) > 0
+      ? Number(raw.ensembleFee)
+      : 0,
+    ensembleNote: typeof raw.ensembleNote === 'string' ? raw.ensembleNote : '',
     students,
     note: typeof raw.note === 'string' ? raw.note : base.note,
     updatedAt: Number(raw.updatedAt) || 0
