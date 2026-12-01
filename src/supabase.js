@@ -38,6 +38,32 @@ export async function getSupabaseData(key) {
   }
 }
 
+// 저장된 키 목록 조회 — 새 달로 넘어갈 때 「가장 최근에 저장된 달」을 찾는 데 쓴다
+// (studio_schedule 한 테이블에 월별 키 · 정산 키 · 공연 키가 함께 들어 있다)
+export async function listKeys() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/studio_schedule?select=key&order=key.desc`, {
+      method: 'GET',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+
+    if (!res.ok) {
+      console.warn(`[Supabase LIST Error] ${res.status}:`, await res.text());
+      return [];
+    }
+
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    return rows.map((r) => r.key).filter((k) => typeof k === 'string' && k.length > 0);
+  } catch (err) {
+    console.warn('[Supabase LIST Network Error]:', err);
+    return [];
+  }
+}
+
 // 특정 키의 데이터 저장 (UPSERT)
 export async function saveSupabaseData(key, data) {
   try {

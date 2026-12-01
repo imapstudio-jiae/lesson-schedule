@@ -52,7 +52,7 @@ export default function TimetableGrid({
 
 
   // 모바일 좁은 칸에서도 읽히도록 여러 명이 들어간 이름을 축약
-  // 예) '학생합주2(이안, 정유나, …) · 1시간 20분' → '합주2 7명'
+  // 예) '학생합주(이안, 정유나, …) · 1시간 20분' → '합주 7명'
   //     '성인 앙상블(최수연, 박은정, 김재용)' → '앙상블 3명'
   //     (학생/성인 구분은 카드 아래 수업형태 뱃지에 그대로 남습니다)
   const formatCompactStudentName = (name) => {
@@ -63,6 +63,8 @@ export default function TimetableGrid({
       const people = match[2].split(',').map(s => s.trim()).filter(Boolean);
       if (base && people.length >= 2) {
         base = base.replace(/^(학생|성인)\s*/, '').trim() || base;
+        // 예전에 '합주1·합주2'로 나뉘어 저장된 이름도 '합주' 하나로 보이게 한다
+        base = base.replace(/합주\s*[12]$/, '합주').trim();
         return `${base} ${people.length}명`;
       }
     }

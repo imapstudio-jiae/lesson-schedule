@@ -43,16 +43,16 @@ const LEGACY_NAME_FIX = { 김유나: '정유나' };
 
 const T = {
   ens: '성인 앙상블',
-  jam: '학생 합주2'
+  jam: '학생 합주'
 };
 
 const ROSTER = [
   { name: '김재용', form: '1시간', freq: '정규 주 1회', rate: 160000, schedule: `화 14:00 · 토 15:10 (${T.ens})`,
     memo: '교재4권(바람의 시, 시바의 여왕, 네버엔딩 스토리, 황혼) · 토 15:10 성인 앙상블 포함' },
   { name: '김준오', form: '40분', freq: '주 2회', rate: 210000, schedule: `목 16:30 · 토 13:00 (${T.jam})`,
-    memo: '교재2권 스모크 온더 워터 · 토 13:00 학생 합주2 포함' },
+    memo: '교재2권 스모크 온더 워터 · 토 13:00 학생 합주 포함' },
   { name: '박준희', form: '40분', freq: '주 2회', rate: 210000, schedule: `수 15:30 · 토 13:00 (${T.jam})`,
-    memo: '교재2권 · 토 13:00 학생 합주2 포함' },
+    memo: '교재2권 · 토 13:00 학생 합주 포함' },
   { name: '윤하준', form: '1시간', freq: '정규 주 2회', rate: 260000, schedule: '화 16:30 · 금 19:30',
     memo: '교회 반주곡 위주 · 유튜브 악보 병행' },
   { name: '황용하', form: '40분', freq: '주 2회', rate: 210000, schedule: '화 16:30 · 토 14:00',
@@ -60,11 +60,11 @@ const ROSTER = [
   { name: '최수연', form: '1시간', freq: '예약제 · 비고정', rate: 160000, schedule: `수 16:00 (예약) · 토 15:10 (${T.ens})`,
     memo: '곽진언 「일종의 고백」 · 수업 기록 11/18(수) 16:00 1회 · 성인 앙상블 포함', trackSessions: true },
   { name: '최성현', form: '1시간', freq: '정규 주 1회', rate: 160000, schedule: `목 15:30 · 토 13:00 (${T.jam})`,
-    memo: '링링 / 검정치마 · 솔로 공연 예정곡 · 학생 합주2 포함' },
+    memo: '링링 / 검정치마 · 솔로 공연 예정곡 · 학생 합주 포함' },
   { name: '박채린', form: '1시간', freq: '정규 주 1회', rate: 160000, schedule: `목 15:30 · 토 13:00 (${T.jam})`,
-    memo: '합주곡 연습 위주 · 교재 병행 · 학생 합주2 포함' },
+    memo: '합주곡 연습 위주 · 교재 병행 · 학생 합주 포함' },
   { name: '이안', form: '40분', freq: '주 2회', rate: 210000, schedule: `목 16:00 · 토 13:00 (${T.jam})`,
-    memo: '개인 희망곡 · 토 13:00 학생 합주2 포함' },
+    memo: '개인 희망곡 · 토 13:00 학생 합주 포함' },
   { name: '박은정', form: '1시간', freq: '보강 · 성인 앙상블', rate: 160000, schedule: `목 18:30 (보강) · 토 15:10 (${T.ens})`,
     memo: '반주 「사랑밖에 난 몰라」 · 교재는 6월부터 휴지 중 · 성인 앙상블 포함' },
   { name: '신서정', form: '1시간', freq: '정규 주 1회', rate: 160000, schedule: '토 11:00',
@@ -80,12 +80,12 @@ const ROSTER = [
 // 12월은 일정만 12월 기준으로 바꾼 명단 (금액·인원 동일)
 const DECEMBER_OVERRIDES = {
   김재용: '교재4권 · 12/12(토) 성인 앙상블 음악회 · 성인 앙상블 포함',
-  김준오: '교재2권 · 토 13:00 학생 합주2 포함',
-  박준희: '교재2권 · 토 13:00 학생 합주2 포함',
+  김준오: '교재2권 · 토 13:00 학생 합주 포함',
+  박준희: '교재2권 · 토 13:00 학생 합주 포함',
   최수연: '12월 수업일은 그때그때 예약 · 12/5·12/12 그룹 수업 · 성인 앙상블 포함',
-  최성현: '링링 / 검정치마 · 솔로 공연 예정곡 · 학생 합주2 포함',
-  박채린: '합주곡 연습 위주 · 교재 병행 · 학생 합주2 포함',
-  이안: '개인 희망곡 · 토 13:00 학생 합주2 포함',
+  최성현: '링링 / 검정치마 · 솔로 공연 예정곡 · 학생 합주 포함',
+  박채린: '합주곡 연습 위주 · 교재 병행 · 학생 합주 포함',
+  이안: '개인 희망곡 · 토 13:00 학생 합주 포함',
   박은정: '12/12(토) 성인 앙상블 음악회 참여 · 성인 앙상블 포함',
   신서정: '11월 결석분 보강 여부 확인',
   박서현: '손가락 회복 후 복귀 예정'
@@ -202,6 +202,45 @@ export function defaultFeeData(ym) {
     ensembleNote: '',
     students,
     note: MONTH_NOTES[ym] ?? '',
+    updatedAt: 0
+  };
+}
+
+// ── 새 달 정산: 직전 달 명단을 그대로 이어받기 ──
+// 이름·수강료·수업형태·요일·메모·할인·횟수권 설정은 그대로 두고,
+// 그 달에만 해당하는 실적값(입금 상태·합주 횟수·횟수 차감)만 0으로 되돌린다.
+export function carryFeeDataFrom(prevRaw, ym) {
+  const base = defaultFeeData(ym);
+  if (!prevRaw || typeof prevRaw !== 'object') return base;
+
+  const prev = normalizeFeeData(prevRaw, prevRaw.month || ym);
+  if (!prev.students.length) return base;
+
+  const students = prev.students.map((s, i) => ({
+    ...s,
+    id: s.id || makeId('stu', i),
+    sessions: {
+      enabled: !!s.sessions?.enabled,
+      done: 0,
+      goal: Math.max(1, Math.round(Number(s.sessions?.goal) || DEFAULT_SESSION_GOAL))
+    },
+    ensembleCount: 0,
+    status: 'unpaid',
+    paidDate: ''
+  }));
+
+  const unit = Number(prev.manageFee?.unit) || DEFAULT_MANAGE_UNIT;
+
+  return {
+    ...base,
+    ratio: prev.ratio,
+    homeFee: { amount: prev.homeFee.amount },
+    manageFee: { mode: 'auto', unit, amount: students.length * unit },
+    items: [], // 그 달 추가/차감 항목은 새로 시작
+    ensembleFee: 0,
+    ensembleNote: '',
+    students,
+    note: base.note,
     updatedAt: 0
   };
 }

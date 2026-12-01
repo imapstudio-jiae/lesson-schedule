@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Plus, Search, Edit2, Trash2, X, Wallet, ChevronDown } from 'lucide-react';
-import { getSupabaseData, saveSupabaseData } from '../supabase';
+import { getSupabaseData, saveSupabaseData, listKeys } from '../supabase';
 import { realtimeSync } from '../realtimeSync';
 import {
   defaultFeeData,
   normalizeFeeData,
+  carryFeeDataFrom,
   feeStorageKey,
   monthLabel,
   isSpecialStudent,
@@ -453,6 +454,31 @@ function StudentModal({ mode, initial, onClose, onSave, onDelete }) {
   );
 }
 
+// 이 기기에서 ym보다 앞선 달 중 가장 최근에 저장된 정산 데이터 (새 달 명단 승계용)
+function findPreviousLocalFeeData(ym) {
+  const months = [];
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i) || '';
+      const m = key.match(/^fees_(\d{4}-\d{2})$/);
+      if (!m || m[1] >= ym) continue;
+      months.push(m[1]);
+    }
+  } catch (e) {
+    return null;
+  }
+  months.sort().reverse();
+  for (const mk of months) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(`fees_${mk}`) || 'null');
+      if (parsed && Array.isArray(parsed.students) && parsed.students.length) return parsed;
+    } catch (e) {
+      // 깨진 달은 건너뛰고 그 앞 달을 본다
+    }
+  }
+  return null;
+}
+
 function FeePageActive({ year, month }) {
   const ym = `${year}-${String(month).padStart(2, '0')}`;
   const storageKey = feeStorageKey(ym);
@@ -500,20 +526,61 @@ function FeePageActive({ year, month }) {
       console.warn('[Fees] 로컬 데이터 파싱 실패:', e);
     }
 
-    setData(normalizeFeeData(local, ym));
+    // 이 달에 저장된 데이터가 없으면 직전 달 명단을 그대로 이어받는다
+    const localPrev = local ? null : findPreviousLocalFeeData(ym);
+
+    if (local) {
+      setData(normalizeFeeData(local, ym));
+    } else if (localPrev) {
+      setData(carryFeeDataFrom(localPrev, ym));
+    } else {
+      setData(defaultFeeData(ym));
+    }
     setReady(true);
 
-    getSupabaseData(storageKey).then((cloud) => {
+    // 클라우드에서도 직전 달 정산 명단을 찾아온다 (다른 기기에서 보는 새 달)
+    const findPreviousCloudFeeData = async () => {
+      try {
+        const keys = await listKeys();
+        const months = keys
+          .map((k) => (k.match(/^fees_(\d{4}-\d{2})$/) || [])[1])
+          .filter(Boolean)
+          .filter((k) => k < ym)
+          .sort()
+          .reverse()
+          .slice(0, 4);
+        for (const mk of months) {
+          const data = await getSupabaseData(`fees_${mk}`);
+          if (data && Array.isArray(data.students) && data.students.length) return data;
+        }
+      } catch (e) {
+        console.warn('[Fees] 클라우드 이전 달 조회 실패:', e);
+      }
+      return null;
+    };
+
+    getSupabaseData(storageKey).then(async (cloud) => {
       if (cancelled) return;
-      if (cloud && Array.isArray(cloud.students) && !editedRef.current) {
+      if (cloud && Array.isArray(cloud.students) && cloud.students.length) {
+        if (editedRef.current) return;
         const normalized = normalizeFeeData(cloud, ym);
         setData(normalized);
         try {
           localStorage.setItem(storageKey, JSON.stringify(normalized));
         } catch (e) {}
-      } else if (!cloud && local) {
-        saveSupabaseData(storageKey, local).catch(() => {});
+        return;
       }
+      if (local) {
+        // 이 기기에만 있던 이 달 데이터는 클라우드로 올린다
+        if (!cloud) saveSupabaseData(storageKey, local).catch(() => {});
+        return;
+      }
+      if (localPrev) return; // 이미 직전 달 명단으로 열어 두었다
+
+      // 기기에도 클라우드에도 이 달 데이터가 없다 → 클라우드의 직전 달 명단으로 승계
+      const prev = await findPreviousCloudFeeData();
+      if (cancelled || editedRef.current || !prev) return;
+      setData(carryFeeDataFrom(prev, ym));
     });
 
     const unsubscribe = realtimeSync.subscribe(({ payloadKey, data: incoming }) => {

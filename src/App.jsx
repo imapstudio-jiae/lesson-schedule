@@ -21,7 +21,7 @@ import {
 } from './constants';
 
 import { realtimeSync } from './realtimeSync';
-import { getSupabaseData, saveSupabaseData } from './supabase';
+import { getSupabaseData, saveSupabaseData, listKeys } from './supabase';
 import ToastNotification from './components/ToastNotification';
 import {
   initHistoryNav,
@@ -29,6 +29,39 @@ import {
   closeAllModals,
   useModalBack
 } from './historyNav';
+
+// ── 새 달 자동 승계 도우미 ──
+// 앱에 들어 있는 기본 예시 카드(템플릿)인지 판별한다. 예시 그대로인 달은
+// 「아직 그 달에 맞게 손대지 않은 달」로 보고 직전 달 실제 카드를 이어받는다.
+// (Supabase jsonb는 키 순서를 바꿔 저장하므로 키 순서를 무시하고 비교한다)
+function normalizeForCompare(value) {
+  if (Array.isArray(value)) return value.map(normalizeForCompare);
+  if (value && typeof value === 'object') {
+    return Object.keys(value).sort().reduce((acc, key) => {
+      acc[key] = normalizeForCompare(value[key]);
+      return acc;
+    }, {});
+  }
+  return value;
+}
+
+function isUntouchedMemoCards(cards) {
+  if (!Array.isArray(cards)) return true; // 카드 값 자체가 없음 → 새 달로 본다
+  if (cards.length === 0) return false; // 사용자가 카드를 모두 지운 상태는 그대로 존중
+  try {
+    return JSON.stringify(normalizeForCompare(cards)) === JSON.stringify(normalizeForCompare(getDefaultMemoCards()));
+  } catch (e) {
+    return false;
+  }
+}
+
+function cloneCards(cards) {
+  try {
+    return JSON.parse(JSON.stringify(cards));
+  } catch (e) {
+    return cards;
+  }
+}
 
 export default function App({ onLock }) {
   // 현재 날짜 기준
@@ -190,6 +223,52 @@ export default function App({ onLock }) {
     }
   }, [getStorageKey, getPrevYearMonthKey]);
 
+  // 저장된 레슨 데이터를 새 달 보드로 복사 (수업 진도 메모만 비우고 학생·시간·형태는 그대로)
+  const copyLessonsFromData = useCallback((sourceLessons) => {
+    if (!sourceLessons || typeof sourceLessons !== 'object') return {};
+    const copiedLessons = {};
+    Object.entries(sourceLessons).forEach(([slotKey, lesson]) => {
+      if (!lesson || typeof lesson !== 'object') return;
+      copiedLessons[slotKey] = {
+        ...lesson,
+        id: `l-copy-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        memo: ''  // 메모는 새 달에서 새로 작성
+      };
+    });
+    return copiedLessons;
+  }, []);
+
+  // 이 기기(로컬 캐시)에서 ym보다 앞선 달 중, 가장 최근에 저장된 달 데이터를 찾는다
+  const findLatestLocalMonthData = useCallback((ym) => {
+    const prefix = `studio_${studioId}_month_`;
+    const monthKeys = [];
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i) || '';
+        if (!key.startsWith(prefix)) continue;
+        const mk = key.slice(prefix.length);
+        if (!/^\d{4}-\d{2}$/.test(mk) || mk >= ym) continue;
+        monthKeys.push(mk);
+      }
+    } catch (e) {
+      return null;
+    }
+    monthKeys.sort().reverse();
+
+    for (const mk of monthKeys) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(`${prefix}${mk}`) || 'null');
+        if (!parsed) continue;
+        const hasLessons = parsed.lessons && Object.keys(parsed.lessons).length > 0;
+        const hasCards = !isUntouchedMemoCards(parsed.memoCards);
+        if (hasLessons || hasCards) return { ...parsed, monthKey: mk };
+      } catch (e) {
+        // 저장된 한 달이 깨졌으면 그 앞 달로 넘어간다
+      }
+    }
+    return null;
+  }, [studioId]);
+
   // 월별 초기 데이터 불러오기 (로컬 캐시)
   const loadLocalMonthData = useCallback((ym, ymLabel) => {
     const raw = localStorage.getItem(getStorageKey(ym));
@@ -209,10 +288,25 @@ export default function App({ onLock }) {
           }
         }
 
+        // 예시 템플릿 카드만 들어 있는 달이면, 직전에 저장된 달의 실제 카드를 이어받는다
+        let carriedMemoCards = false;
+        let carriedFrom = null;
+        if (isUntouchedMemoCards(parsed.memoCards)) {
+          const source = findLatestLocalMonthData(ym);
+          if (source && !isUntouchedMemoCards(source.memoCards)) {
+            loadedCards = cloneCards(source.memoCards);
+            carriedMemoCards = true;
+            carriedFrom = source.monthKey;
+          }
+        }
+
         return {
           notice: currentNotice,
           lessons: parsed.lessons ?? {},
-          memoCards: loadedCards
+          memoCards: loadedCards,
+          carriedMemoCards,
+          carriedLessons: false,
+          carriedFrom
         };
       } catch (e) {
         console.error(e);
@@ -220,16 +314,23 @@ export default function App({ onLock }) {
     }
 
     // 해당 월에 저장된 데이터가 없는 경우:
-    // → 이전 달 레슨 스케줄을 자동으로 복사해서 시작 (메모는 비움)
-    const carriedLessons = copyLessonsFromPrevMonth(ym);
+    // → 가장 최근에 저장된 달(없으면 직전 달)의 레슨·메모 카드를 그대로 이어받는다
+    const source = findLatestLocalMonthData(ym);
+    const carriedLessons = source
+      ? copyLessonsFromData(source.lessons)
+      : copyLessonsFromPrevMonth(ym);
     const hasCarriedLessons = Object.keys(carriedLessons).length > 0;
+    const hasCarriedCards = Boolean(source && !isUntouchedMemoCards(source.memoCards));
 
     return {
       notice: getDefaultNotice(ymLabel),
       lessons: hasCarriedLessons ? carriedLessons : {},
-      memoCards: getDefaultMemoCards()
+      memoCards: hasCarriedCards ? cloneCards(source.memoCards) : getDefaultMemoCards(),
+      carriedMemoCards: hasCarriedCards,
+      carriedLessons: hasCarriedLessons,
+      carriedFrom: source?.monthKey ?? null
     };
-  }, [getStorageKey, copyLessonsFromPrevMonth]);
+  }, [getStorageKey, copyLessonsFromData, copyLessonsFromPrevMonth, findLatestLocalMonthData]);
 
   // 데이터 변경 시 로컬 저장 + 실시간 클라우드 브로드캐스트 + Supabase/Firestore 클라우드 자동 저장
   const persistMonthData = useCallback(async (newNotice, newLessons, newCards) => {
@@ -270,44 +371,137 @@ export default function App({ onLock }) {
     setMemoCards(initial.memoCards);
 
     // 이전 달에서 복사되어 온 경우(= 현재 월에 저장된 데이터가 없었던 경우)
-    // 복사된 레슨을 즉시 영구 저장하여, 다음에는 이 달의 자체 데이터로 동작
+    // 이 기기에는 바로 저장해 두고, 클라우드 저장은 「이 달 데이터가 없다」를 확인한 뒤에 한다
+    // (클라우드에 이미 있는 달을 이월본으로 덮어쓰지 않도록)
     const existingRaw = localStorage.getItem(getStorageKey(yearMonthKey));
-    if (!existingRaw && Object.keys(initial.lessons).length > 0) {
-      const dataToSave = {
-        notice: initial.notice,
-        lessons: initial.lessons,
-        memoCards: initial.memoCards,
-        updatedAt: Date.now()
-      };
-      localStorage.setItem(getStorageKey(yearMonthKey), JSON.stringify(dataToSave));
-      realtimeSync.broadcastUpdate(yearMonthKey, dataToSave);
-      saveSupabaseData(yearMonthKey, dataToSave).catch(() => {});
-      saveMonthDataToFirestore(studioId, yearMonthKey, dataToSave).catch(() => {});
+    const seededData = (!existingRaw && (Object.keys(initial.lessons).length > 0 || initial.carriedMemoCards))
+      ? {
+          notice: initial.notice,
+          lessons: initial.lessons,
+          memoCards: initial.memoCards,
+          updatedAt: Date.now()
+        }
+      : null;
+    if (seededData) {
+      localStorage.setItem(getStorageKey(yearMonthKey), JSON.stringify(seededData));
     }
 
     // 2. Supabase 클라우드 실시간 데이터 확인 및 양방향 동기화
     let isCancelled = false;
-    getSupabaseData(yearMonthKey).then((cloudData) => {
+
+    // 이 기기에 저장된 게 없을 때, Supabase에서 가장 최근에 저장된 앞 달을 찾아온다
+    const resolveCarrySourceFromCloud = async () => {
+      try {
+        const keys = await listKeys();
+        const candidates = keys
+          .filter((k) => /^\d{4}-\d{2}$/.test(k) && k < yearMonthKey)
+          .sort()
+          .reverse()
+          .slice(0, 6);
+        for (const k of candidates) {
+          const data = await getSupabaseData(k);
+          if (!data) continue;
+          const hasLessons = data.lessons && Object.keys(data.lessons).length > 0;
+          const hasCards = !isUntouchedMemoCards(data.memoCards);
+          if (hasLessons || hasCards) return { ...data, monthKey: k };
+        }
+      } catch (e) {
+        console.warn('[승계] 클라우드 이전 달 조회 실패:', e);
+      }
+      return null;
+    };
+
+    (async () => {
+      const cloudData = await getSupabaseData(yearMonthKey);
       if (isCancelled) return;
+
       if (cloudData && typeof cloudData === 'object' && Object.keys(cloudData).length > 0) {
         // 클라우드에 최신 데이터가 존재하면 즉시 화면 및 로컬스토리지에 반영 (다른 기기 동기화)
+        const nextNotice = cloudData.notice ?? '';
+        let nextLessons = cloudData.lessons ?? {};
+        let nextCards = cloudData.memoCards;
+        let patched = null; // 이월 보정을 되돌려 저장해야 하는 경우
+
+        // 그 달에 아직 예시 카드(±카드 없음)만 들어 있으면 직전 달 실제 카드를 이어받는다
+        if (isUntouchedMemoCards(cloudData.memoCards)) {
+          let sourceCards = initial.carriedMemoCards ? initial.memoCards : null;
+          if (!sourceCards) {
+            const source = findLatestLocalMonthData(yearMonthKey) || (await resolveCarrySourceFromCloud());
+            if (isCancelled) return;
+            if (source && !isUntouchedMemoCards(source.memoCards)) sourceCards = source.memoCards;
+          }
+          if (Array.isArray(sourceCards) && sourceCards.length > 0) {
+            nextCards = cloneCards(sourceCards);
+            patched = { notice: nextNotice, lessons: nextLessons, memoCards: nextCards, updatedAt: Date.now() };
+          }
+        }
+
+        // 새 달 레슨이 비어 있으면 직전 달 명단·시간표도 함께 이어받는다
+        if (Object.keys(nextLessons).length === 0) {
+          const source = findLatestLocalMonthData(yearMonthKey) || (await resolveCarrySourceFromCloud());
+          if (isCancelled) return;
+          const carriedLessons = source ? copyLessonsFromData(source.lessons) : {};
+          if (Object.keys(carriedLessons).length > 0) {
+            nextLessons = carriedLessons;
+            patched = {
+              notice: nextNotice,
+              lessons: nextLessons,
+              memoCards: nextCards ?? getDefaultMemoCards(),
+              updatedAt: Date.now()
+            };
+          }
+        }
+
         isRemoteUpdating.current = true;
-        setNotice(cloudData.notice ?? '');
-        setLessons(cloudData.lessons ?? {});
-        setMemoCards(cloudData.memoCards ?? []);
-        localStorage.setItem(getStorageKey(yearMonthKey), JSON.stringify(cloudData));
+        setNotice(nextNotice);
+        setLessons(nextLessons);
+        setMemoCards(nextCards ?? getDefaultMemoCards());
+        localStorage.setItem(getStorageKey(yearMonthKey), JSON.stringify(patched || cloudData));
+        if (patched) {
+          // 보정한 내용을 이 달의 데이터로 확정 (다른 기기·탭에도 전파)
+          saveSupabaseData(yearMonthKey, patched).catch(() => {});
+          realtimeSync.broadcastUpdate(yearMonthKey, patched);
+          saveMonthDataToFirestore(studioId, yearMonthKey, patched).catch(() => {});
+        }
         setTimeout(() => { isRemoteUpdating.current = false; }, 100);
       } else {
-        // 클라우드에 아직 데이터가 없는데 현재 기기에 기존 입력 데이터가 있다면, 최초 1회 클라우드로 자동 백업 업로드!
+        // 클라우드에 아직 이 달 데이터가 없을 때
         const localRaw = localStorage.getItem(getStorageKey(yearMonthKey));
         if (localRaw) {
+          // 현재 기기에 기존 입력 데이터(이월해 온 데이터 포함)가 있다면, 최초 1회 클라우드로 자동 백업 업로드!
           try {
             const localData = JSON.parse(localRaw);
             saveSupabaseData(yearMonthKey, localData).catch(() => {});
+            realtimeSync.broadcastUpdate(yearMonthKey, localData);
+            saveMonthDataToFirestore(studioId, yearMonthKey, localData).catch(() => {});
           } catch (e) {}
+        } else {
+          // 기기에도 저장된 게 없는 새 달 — 클라우드의 가장 최근 달에서 이어받아 만든다
+          const source = await resolveCarrySourceFromCloud();
+          if (isCancelled) return;
+          if (source) {
+            const carriedLessons = copyLessonsFromData(source.lessons);
+            const carriedData = {
+              notice: initial.notice,
+              lessons: carriedLessons,
+              memoCards: !isUntouchedMemoCards(source.memoCards)
+                ? cloneCards(source.memoCards)
+                : getDefaultMemoCards(),
+              updatedAt: Date.now()
+            };
+            isRemoteUpdating.current = true;
+            setNotice(carriedData.notice);
+            setLessons(carriedData.lessons);
+            setMemoCards(carriedData.memoCards);
+            localStorage.setItem(getStorageKey(yearMonthKey), JSON.stringify(carriedData));
+            saveSupabaseData(yearMonthKey, carriedData).catch(() => {});
+            realtimeSync.broadcastUpdate(yearMonthKey, carriedData);
+            saveMonthDataToFirestore(studioId, yearMonthKey, carriedData).catch(() => {});
+            setTimeout(() => { isRemoteUpdating.current = false; }, 100);
+          }
         }
       }
-    });
+    })();
 
     // 학생별 진도 이력도 클라우드와 양방향 동기화
     getSupabaseData('student_histories').then((cloudHistories) => {
@@ -437,7 +631,7 @@ export default function App({ onLock }) {
       if (unsubscribeFirestore) unsubscribeFirestore();
       if (unsubscribeHistoriesFirestore) unsubscribeHistoriesFirestore();
     };
-  }, [yearMonthKey, studioId, loadLocalMonthData, yearMonthLabel, getStorageKey]);
+  }, [yearMonthKey, studioId, loadLocalMonthData, yearMonthLabel, getStorageKey, findLatestLocalMonthData, copyLessonsFromData]);
 
   // 월 이동 핸들러
   const handlePrevMonth = () => {
