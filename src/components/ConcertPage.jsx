@@ -14,6 +14,7 @@ import {
   buildKakaoText,
   newId
 } from '../concertDefaults';
+import ChristmasRsvpCard from './ChristmasRsvpCard';
 import '../concert.css';
 import { useModalBack } from '../historyNav';
 
@@ -360,6 +361,9 @@ export default function ConcertPage() {
 
   return (
     <section className="concert-page">
+      {/* 🎄 12/25 크리스마스 파티 참석 현황 (공지 페이지에서 받은 응답) */}
+      <ChristmasRsvpCard />
+
       {/* 공연 선택 */}
       <div className="concert-showbar">
         <div className="concert-show-tabs" role="tablist" aria-label="공연 선택">

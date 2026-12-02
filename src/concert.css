@@ -648,3 +648,353 @@
   .concert-stat-sub { font-size: 10.5px; }
   .concert-time-input { font-size: 14px; padding: 4px 6px; }
 }
+
+/* ===== 🎄 크리스마스 파티 참석 현황 (rsvp-) ===== */
+.rsvp-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 18px 18px 16px;
+  background: #ffffff;
+  border: 1px solid #efe6d4;
+  border-radius: 20px;
+  box-shadow: 0 16px 36px -26px rgba(70, 48, 20, 0.55);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.rsvp-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, #d9a441, #f0d68d 45%, #7ecbb4);
+}
+
+.rsvp-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rsvp-panel-eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #8a4d00;
+}
+
+.rsvp-panel-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--con-ink);
+}
+
+.rsvp-panel-source {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--con-muted);
+}
+
+.rsvp-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rsvp-spin {
+  animation: rsvp-spin 1s linear infinite;
+}
+
+@keyframes rsvp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rsvp-panel-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr);
+  gap: 10px;
+}
+
+.rsvp-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  border: 1.5px solid transparent;
+  min-width: 0;
+}
+
+.rsvp-stat-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.rsvp-stat-value {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+
+.rsvp-stat-value i {
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.rsvp-stat.yes {
+  background: var(--con-green-soft);
+  border-color: var(--con-green-line);
+}
+
+.rsvp-stat.yes .rsvp-stat-label,
+.rsvp-stat.yes .rsvp-stat-value {
+  color: var(--con-green);
+}
+
+.rsvp-stat.no {
+  background: var(--con-gray-soft);
+  border-color: #ded9ee;
+}
+
+.rsvp-stat.no .rsvp-stat-label,
+.rsvp-stat.no .rsvp-stat-value {
+  color: var(--con-gray);
+}
+
+.rsvp-stat.all {
+  background: var(--con-lav-soft);
+  border-color: var(--con-lav-line);
+}
+
+.rsvp-stat.all .rsvp-stat-label,
+.rsvp-stat.all .rsvp-stat-value {
+  color: var(--con-lav);
+}
+
+.rsvp-stat.time {
+  background: #fbf7ec;
+  border-color: #f0e3c4;
+}
+
+.rsvp-stat.time .rsvp-stat-label {
+  color: #8a4d00;
+}
+
+.rsvp-stat-time {
+  font-size: 15px;
+  font-weight: 800;
+  color: #5c421a;
+  letter-spacing: -0.02em;
+}
+
+.rsvp-stat-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9a8460;
+}
+
+.rsvp-panel-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fdecea;
+  border: 1px solid #f6c3bd;
+  color: var(--con-red);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rsvp-panel-body {
+  border-top: 1px solid var(--con-line-soft);
+  padding-top: 8px;
+}
+
+.rsvp-empty {
+  margin: 6px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--con-muted);
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.rsvp-empty b {
+  color: var(--con-ink2);
+}
+
+.rsvp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.rsvp-list-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 92px 30px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #faf9fe;
+  border: 1px solid var(--con-line-soft);
+}
+
+.rsvp-list-row.is-yes {
+  background: #f4fcf8;
+  border-color: #d3efe2;
+}
+
+.rsvp-list-row.is-no {
+  background: #faf9fe;
+}
+
+.rsvp-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.rsvp-pill.yes {
+  background: #d7f3e6;
+  color: var(--con-green);
+  border: 1px solid #a9e3cd;
+}
+
+.rsvp-pill.no {
+  background: #ecebf4;
+  color: var(--con-gray);
+  border: 1px solid #dcd8ea;
+}
+
+.rsvp-list-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--con-ink);
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rsvp-list-time {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--con-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.concert-icon-btn.confirming {
+  width: auto;
+  padding: 0 8px;
+  border-color: var(--con-red);
+  background: #fdecea;
+  color: var(--con-red);
+}
+
+.rsvp-del-confirm {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rsvp-panel-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(27, 23, 41, 0.92);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.7);
+}
+
+@media (max-width: 900px) {
+  .rsvp-panel-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .rsvp-panel {
+    padding: 16px 14px 14px;
+    border-radius: 18px;
+  }
+
+  .rsvp-panel-title {
+    font-size: 16.5px;
+  }
+
+  .rsvp-panel-source {
+    flex-basis: 100%;
+  }
+
+  .rsvp-panel-actions {
+    width: 100%;
+  }
+
+  .rsvp-panel-actions .concert-btn {
+    flex: 1 1 auto;
+  }
+
+  .rsvp-list-row {
+    grid-template-columns: 48px minmax(0, 1fr) 30px;
+    grid-template-areas:
+      "pill name del"
+      "pill time del";
+    row-gap: 2px;
+  }
+
+  .rsvp-pill {
+    grid-area: pill;
+  }
+
+  .rsvp-list-name {
+    grid-area: name;
+  }
+
+  .rsvp-list-time {
+    grid-area: time;
+    text-align: left;
+  }
+
+  .rsvp-list-row .concert-icon-btn {
+    grid-area: del;
+  }
+}

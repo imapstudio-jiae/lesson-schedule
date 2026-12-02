@@ -90,3 +90,69 @@ export async function saveSupabaseData(key, data) {
   }
 }
 
+
+// ────────────────────────────────────────────────────────────────
+// 🎄 크리스마스 파티 참석 여부(RSVP) 응답
+// studio_schedule 한 테이블을 이름 공간(key 앞자리)으로 나눠 함께 씁니다.
+//   key  : rsvp.christmas2026.v1.<이름>
+//   data : { name, attending, t, src }
+// 응답은 공지 페이지(imap-res/notice-rsvp.js)가 같은 규칙으로 저장합니다.
+// ────────────────────────────────────────────────────────────────
+export const CHRISTMAS_RSVP_PREFIX = 'rsvp.christmas2026.v1.';
+
+export async function listChristmasRsvp() {
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/studio_schedule?key=like.${CHRISTMAS_RSVP_PREFIX}*&select=key,data,updated_at&order=updated_at.asc`;
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+
+    if (!res.ok) {
+      console.warn(`[RSVP LIST Error] ${res.status}:`, await res.text());
+      return null;
+    }
+
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+
+    return rows
+      .map((row) => {
+        const data = row.data || {};
+        return {
+          key: row.key,
+          name: typeof data.name === 'string' ? data.name : '',
+          attending: data.attending === true,
+          t: data.t || row.updated_at,
+          updatedAt: row.updated_at
+        };
+      })
+      .filter((row) => row.name);
+  } catch (err) {
+    console.warn('[RSVP LIST Network Error]:', err);
+    return null;
+  }
+}
+
+export async function deleteChristmasRsvp(key) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/studio_schedule?key=eq.${encodeURIComponent(key)}`, {
+      method: 'DELETE',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+    if (!res.ok) {
+      console.warn(`[RSVP DELETE Error] ${res.status}:`, await res.text());
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('[RSVP DELETE Network Error]:', err);
+    return false;
+  }
+}
