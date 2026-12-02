@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -451,6 +451,21 @@ export default function MemoCardsSection({
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   );
 
+  // ─── 화면 표시 순서 ─────────────────────────────────────────────────────────
+  // 항목이 있는 카드를 먼저, 비어 있는 카드는 순서를 유지한 채 항상 맨 아래(뒤)로 보낸다.
+  // 저장된 배열 순서는 그대로 두고 "보여주는 순서"만 정리하므로,
+  // 항목을 모두 지워 빈 카드가 되면 자동으로 맨 아래로 내려가고,
+  // 빈 카드에 항목을 추가하면 항목이 있는 카드들 뒤쪽(맨 아래 빈 카드들 위)으로 올라온다.
+  const { orderedCards, emptyCards } = useMemo(() => {
+    const filled = [];
+    const empty = [];
+    memoCards.forEach((card) => {
+      if (!card.items || card.items.length === 0) empty.push(card);
+      else filled.push(card);
+    });
+    return { orderedCards: [...filled, ...empty], emptyCards: empty };
+  }, [memoCards]);
+
   const handleCardDragStart = (event) => {
     setActiveCardId(event.active.id);
     // 색상 피커 닫기
@@ -462,12 +477,17 @@ export default function MemoCardsSection({
     setActiveCardId(null);
     if (!over || active.id === over.id) return;
 
-    const oldIndex = memoCards.findIndex(c => c.id === active.id);
-    const newIndex = memoCards.findIndex(c => c.id === over.id);
+    // 화면에 보이는 순서(orderedCards) 기준으로 인덱스를 맞춘다
+    const oldIndex = orderedCards.findIndex(c => c.id === active.id);
+    const newIndex = orderedCards.findIndex(c => c.id === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
 
-    const reordered = arrayMove(memoCards, oldIndex, newIndex);
-    onReorderCards(reordered);
+    const moved = arrayMove(orderedCards, oldIndex, newIndex);
+
+    // 드래그 결과에서도 "빈 카드는 맨 아래" 규칙을 다시 적용한다
+    const nextFilled = moved.filter(c => !emptyCards.some(e => e.id === c.id));
+    const nextEmpty = moved.filter(c => emptyCards.some(e => e.id === c.id));
+    onReorderCards([...nextFilled, ...nextEmpty]);
   };
 
   const activeCard = activeCardId ? memoCards.find(c => c.id === activeCardId) : null;
@@ -520,11 +540,11 @@ export default function MemoCardsSection({
         onDragEnd={handleCardDragEnd}
       >
         <SortableContext
-          items={memoCards.map(c => c.id)}
+          items={orderedCards.map(c => c.id)}
           strategy={rectSortingStrategy}
         >
           <div className="memo-cards-grid">
-            {memoCards.map((card) => (
+            {orderedCards.map((card) => (
               <SortableCard
                 key={card.id}
                 card={card}

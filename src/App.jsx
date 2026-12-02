@@ -828,7 +828,12 @@ export default function App({ onLock }) {
 
   // 메모 카드 항목 추가
   const handleAddItemToCard = (cardId, text) => {
-    const updated = memoCards.map(c => {
+    const targetCard = memoCards.find(c => c.id === cardId);
+    // 비어 있던 카드에 첫 항목이 생기면, 화면에서 보던 자리(채워진 카드들 맨 뒤)에
+    // 그대로 머무르게 한다 — 입력 중에 카드가 화면 맨 위로 튀어 오르지 않도록.
+    const wasEmpty = !targetCard || !(targetCard.items || []).length;
+
+    const withItem = memoCards.map(c => {
       if (c.id === cardId) {
         return {
           ...c,
@@ -837,6 +842,16 @@ export default function App({ onLock }) {
       }
       return c;
     });
+
+    let updated = withItem;
+    if (wasEmpty) {
+      const added = withItem.find(c => c.id === cardId);
+      const others = withItem.filter(c => c.id !== cardId);
+      const filled = others.filter(c => (c.items || []).length > 0);
+      const empty = others.filter(c => !(c.items || []).length);
+      updated = [...filled, added, ...empty];
+    }
+
     setMemoCards(updated);
     persistMonthData(notice, lessons, updated);
   };
