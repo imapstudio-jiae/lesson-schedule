@@ -7,6 +7,7 @@ import MemoCardsSection from './components/MemoCardsSection';
 import MemoDetailModal from './components/MemoDetailModal';
 import FeePage from './components/FeePage';
 import ConcertPage from './components/ConcertPage';
+import BookingInquiriesPage from './components/BookingInquiriesPage';
 
 import { 
   getStoredStudioId, 
@@ -22,6 +23,7 @@ import {
 
 import { realtimeSync } from './realtimeSync';
 import { getSupabaseData, saveSupabaseData, listKeys } from './supabase';
+import useBookingInquiries from './useBookingInquiries';
 import ToastNotification from './components/ToastNotification';
 import {
   initHistoryNav,
@@ -69,7 +71,7 @@ export default function App({ onLock }) {
   const [currentYear, setCurrentYear] = useState(initialDate.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(initialDate.getMonth() + 1);
 
-  // 상단 페이지 탭: 'schedule' (📅 시간표) | 'fees' (💰 레슨비 정산) | 'concert' (🎤 공연 기획)
+  // 상단 페이지 탭: 'schedule' (📅 시간표) | 'fees' (💰 레슨비 정산) | 'concert' (🎤 공연 기획) | 'inquiries' (📬 홈페이지 문의)
   const [activeTab, setActiveTab] = useState('schedule');
 
   // 스튜디오 기본 정보
@@ -179,6 +181,19 @@ export default function App({ onLock }) {
   const removeToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  // 홈페이지(imap.jistage.kr) 상담·예약 문의 — 새 문의가 들어오면 어느 탭에 있든 알림
+  const handleNewInquiry = useCallback((row) => {
+    const who = (row && row.name) || '신청자';
+    const what = (row && (row.type || row.mainType)) || '상담 신청';
+    addToast({
+      title: '새 홈페이지 문의',
+      message: `${who} 님 · ${what}`,
+      type: 'lesson'
+    });
+  }, [addToast]);
+
+  const inquiries = useBookingInquiries(handleNewInquiry);
 
   // 무한 업데이트 루프 방지용 플래그
   const isRemoteUpdating = useRef(false);
@@ -1050,9 +1065,12 @@ export default function App({ onLock }) {
         activeTab={activeTab}
         onChangeTab={handleChangeTab}
         onLock={onLock}
+        pendingBookingCount={inquiries.pendingCount}
       />
 
-      {activeTab === 'fees' ? (
+      {activeTab === 'inquiries' ? (
+        <BookingInquiriesPage inquiries={inquiries} />
+      ) : activeTab === 'fees' ? (
         <FeePage
           year={currentYear}
           month={currentMonth}

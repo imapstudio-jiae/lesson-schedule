@@ -438,9 +438,30 @@ input:focus, textarea:focus, select:focus {
   box-shadow: 0 3px 10px -4px rgba(80, 60, 150, 0.4);
 }
 
+/* 미확인(신청 대기) 문의 건수 배지 */
+.app-tab-label-short { display: none; }
+
+.app-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e2661a;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px -2px rgba(180, 70, 10, 0.7);
+}
+
 .app-tab-note {
   font-size: 11px;
-  color: #aca7bf;
+  color: #6b6580;
   word-break: keep-all;
 }
 
@@ -456,14 +477,22 @@ input:focus, textarea:focus, select:focus {
   .app-tab {
     flex: 1;
     justify-content: center;
-    padding: 8px 4px;
-    font-size: 11.5px;
-    gap: 4px;
+    padding: 8px 3px;
+    font-size: 11px;
+    gap: 3px;
     white-space: nowrap;
     letter-spacing: -0.03em;
   }
   .app-tab .app-tab-emoji {
     font-size: 12px;
+  }
+  .app-tab-label-full { display: none; }
+  .app-tab-label-short { display: inline; }
+  .app-tab-badge {
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 9.5px;
   }
 }
 

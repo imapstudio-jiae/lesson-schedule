@@ -106,7 +106,8 @@ export default function Header({
   onLoadSampleData,
   activeTab = 'schedule',
   onChangeTab,
-  onLock
+  onLock,
+  pendingBookingCount = 0
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [tempTitle, setTempTitle] = useState(studioTitle);
@@ -205,7 +206,7 @@ export default function Header({
         </div>
       </div>
 
-      {/* 상단 탭 전환: 📅 시간표 ↔ 💰 레슨비 정산 ↔ 🎤 공연 기획 */}
+      {/* 상단 탭 전환: 📅 시간표 ↔ 💰 레슨비 정산 ↔ 🎤 공연 기획 ↔ 📬 홈페이지 문의 */}
       <div className="app-tab-bar">
         <div className="app-tab-track" role="tablist" aria-label="페이지 전환">
           <button
@@ -224,7 +225,8 @@ export default function Header({
             className={`app-tab${activeTab === 'fees' ? ' active' : ''}`}
             onClick={() => onChangeTab && onChangeTab('fees')}
           >
-            <span className="app-tab-emoji">💰</span> 레슨비 정산
+            <span className="app-tab-emoji">💰</span> <span className="app-tab-label-full">레슨비 정산</span>
+            <span className="app-tab-label-short">정산</span>
           </button>
           <button
             type="button"
@@ -233,7 +235,24 @@ export default function Header({
             className={`app-tab${activeTab === 'concert' ? ' active' : ''}`}
             onClick={() => onChangeTab && onChangeTab('concert')}
           >
-            <span className="app-tab-emoji">🎤</span> 공연 기획
+            <span className="app-tab-emoji">🎤</span> <span className="app-tab-label-full">공연 기획</span>
+            <span className="app-tab-label-short">공연</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'inquiries'}
+            className={`app-tab${activeTab === 'inquiries' ? ' active' : ''}`}
+            onClick={() => onChangeTab && onChangeTab('inquiries')}
+          >
+            <span className="app-tab-emoji">📬</span>
+            <span className="app-tab-label-full">홈페이지 문의</span>
+            <span className="app-tab-label-short">문의</span>
+            {pendingBookingCount > 0 && (
+              <span className="app-tab-badge" aria-label={`신청 대기 ${pendingBookingCount}건`}>
+                {pendingBookingCount > 99 ? '99+' : pendingBookingCount}
+              </span>
+            )}
           </button>
         </div>
         <span className="app-tab-note">
@@ -241,12 +260,14 @@ export default function Header({
             ? '월별로 따로 저장 · 입금 상태·배분을 바로 고칠 수 있어요'
             : activeTab === 'concert'
               ? '공연별 셋리스트를 지애 님·인웅쌤이 함께 고쳐요'
-              : '레슨 일정과 메모는 그대로, 정산·공연은 오른쪽 탭에서'}
+              : activeTab === 'inquiries'
+                ? '홈페이지 상담 신청이 들어오면 새로고침 없이 바로 떠요'
+                : '레슨 일정과 메모는 그대로, 정산·공연은 오른쪽 탭에서'}
         </span>
       </div>
 
-      {/* 연월 네비게이터 & 빠른 이동 (공연 기획 탭에서는 공연별로 보므로 숨김) */}
-      {activeTab !== 'concert' && (
+      {/* 연월 네비게이터 & 빠른 이동 (공연 기획·홈페이지 문의 탭에서는 월 개념이 없어 숨김) */}
+      {activeTab !== 'concert' && activeTab !== 'inquiries' && (
       <div className="month-nav-bar">
         <div className="month-display-group">
           <button 
