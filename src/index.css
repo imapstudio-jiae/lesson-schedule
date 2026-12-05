@@ -600,15 +600,29 @@ input:focus, textarea:focus, select:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  /* 좁은 화면에서 제목과 버튼이 한 줄에 다 들어가지 않으면
+     버튼 묶음이 아랫줄로 내려가게 한다(글자가 세로로 꺾이지 않도록) */
+  flex-wrap: wrap;
 }
 
 .notice-title-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* 남는 폭을 제목이 가져가고, 부족하면 제목이 두 줄로 접힌다 */
+  flex: 1 1 0;
+  min-width: 0;
   color: #D76547;
   font-weight: 700;
   font-size: 0.98rem;
+  line-height: 1.35;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.notice-title-wrap svg {
+  flex-shrink: 0;
 }
 
 .notice-edit-btn {
@@ -622,6 +636,10 @@ input:focus, textarea:focus, select:focus {
   color: var(--color-text-muted);
   border: 1px solid var(--color-border);
   background: white;
+  /* '수정' 글자가 세로로 꺾이지 않도록 */
+  flex-shrink: 0;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .notice-edit-btn:hover {
@@ -658,6 +676,18 @@ input:focus, textarea:focus, select:focus {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.notice-edit-actions .btn-pill {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 /* ===== 메인 시간표 영역 ===== */
@@ -1926,6 +1956,51 @@ input:focus, textarea:focus, select:focus {
    — 데스크톱/넓은 화면, 다른 화면 요소는 이 블록의 영향을 받지 않습니다.
    ════════════════════════════════════════════════════════════════ */
 @media (max-width: 640px) {
+  /* 운영 안내문: 카드 여백을 줄여 제목·수정 버튼이 쓸 폭을 확보 */
+  .notice-card {
+    padding: 14px 16px;
+    gap: 8px;
+  }
+
+  .notice-title-wrap {
+    gap: 6px;
+    font-size: 0.94rem;
+    line-height: 1.32;
+  }
+
+  .notice-title-wrap > span {
+    /* 두 줄로 접힐 때 한쪽만 길어지지 않게 줄 길이를 맞춘다 */
+    text-wrap: balance;
+  }
+
+  .notice-title-wrap svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .notice-edit-btn {
+    padding: 4px 9px;
+    font-size: 0.78rem;
+    gap: 4px;
+  }
+
+  .notice-edit-actions {
+    gap: 6px;
+    /* 수정 중에는 버튼 묶음을 아랫줄 전체로 내려 제목이 눌리지 않게 한다 */
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .notice-edit-actions .btn-pill {
+    padding: 4px 8px;
+    font-size: 0.76rem;
+    gap: 4px;
+  }
+
+  .notice-content {
+    font-size: 0.88rem;
+  }
+
   /* 카드 바깥 여백을 조금만 활용해 표 폭을 더 확보 */
   .timetable-section {
     margin-left: -12px;

@@ -54,7 +54,6 @@ export default function NoticeBanner({
             <button 
               className="btn-pill" 
               onClick={handleCancel}
-              style={{ padding: '4px 10px', fontSize: '0.8rem' }}
             >
               <X size={13} />
               <span>취소</span>
@@ -62,7 +61,6 @@ export default function NoticeBanner({
             <button 
               className="btn-pill btn-primary" 
               onClick={handleSave}
-              style={{ padding: '4px 12px', fontSize: '0.8rem' }}
             >
               <Check size={13} />
               <span>저장 및 공유</span>
