@@ -561,10 +561,13 @@ input:focus, textarea:focus, select:focus {
   font-weight: 700;
 }
 
+/* [연도] [월] [↻ 이번달] — 좁은 화면에서도 한 줄, 버튼 글자는 줄바꿈 없이 */
 .month-selector-controls {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .select-compact {
@@ -574,6 +577,21 @@ input:focus, textarea:focus, select:focus {
   border-radius: 8px;
   background-color: white;
   cursor: pointer;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* '이번달' 바로가기 — 글자가 두 줄로 쪼개지지 않게 고정 폭 유지 */
+.this-month-btn {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.this-month-btn > span {
+  white-space: nowrap;
+  word-break: keep-all;
 }
 
 /* ===== 상단 운영 안내문 배너 (민트·보라 배경과 어우러지는 소프트 살구 코랄) ===== */
@@ -2190,6 +2208,16 @@ input:focus, textarea:focus, select:focus {
   .month-display-group {
     gap: 8px;
     width: 100%;
+  }
+
+  .month-selector-controls {
+    gap: 6px;
+    width: 100%;
+  }
+
+  .this-month-btn {
+    padding: 7px 10px;
+    font-size: 0.85rem;
   }
 
   .month-btn-nav {

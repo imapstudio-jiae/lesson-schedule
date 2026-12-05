@@ -316,13 +316,12 @@ export default function Header({
           </select>
 
           <button 
-            className="btn-pill" 
+            className="btn-pill this-month-btn" 
             onClick={onResetToCurrentMonth}
-            title="현재 달로 즉시 이동"
-            style={{ padding: '7px 12px' }}
+            title="이번 달로 이동"
           >
             <RotateCcw size={13} />
-            <span>이번달로</span>
+            <span>이번달</span>
           </button>
         </div>
       </div>
