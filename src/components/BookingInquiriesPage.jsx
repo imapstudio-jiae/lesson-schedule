@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Inbox, RefreshCw, Copy, Check, Phone, Search } from 'lucide-react';
 import { statusMeta } from '../bookingsApi';
+import { findStudentForInquiry, studentStatusMeta } from '../studentDefaults';
 import '../booking.css';
 
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
@@ -122,7 +123,12 @@ function contactMethodText(row) {
   return row.contactMethod ? `${josaRo(row.contactMethod)} 연락` : '연락 방법 미정';
 }
 
-export default function BookingInquiriesPage({ inquiries }) {
+export default function BookingInquiriesPage({
+  inquiries,
+  students = [],
+  onOpenStudent,
+  onRegisterStudent
+}) {
   const {
     bookings = [],
     loading,
@@ -363,6 +369,8 @@ export default function BookingInquiriesPage({ inquiries }) {
             const gapText = gap === 0 ? '오늘' : gap === 1 ? '내일' : gap === 2 ? '모레' : '';
             const steps = NEXT_STEPS[row.status] || ['pending', 'completed', 'declined'];
             const isSaving = savingId === row.id;
+            // 학생 카드(students_v1)와 전화번호·이름으로 이어 준다
+            const matchedStudent = findStudentForInquiry(students, row);
 
             return (
               <li
@@ -429,6 +437,39 @@ export default function BookingInquiriesPage({ inquiries }) {
                     </dd>
                   </div>
                 </dl>
+
+                <div className="bq-student">
+                  {matchedStudent ? (
+                    <>
+                      <span className="bq-student-state">
+                        👤 학생 카드에 있어요
+                        {matchedStudent.status !== 'active' ? (
+                          <em className={`bq-student-tag ${matchedStudent.status}`}>
+                            {studentStatusMeta(matchedStudent.status).label}
+                          </em>
+                        ) : null}
+                      </span>
+                      <button
+                        type="button"
+                        className="bq-btn student"
+                        onClick={() => onOpenStudent && onOpenStudent(matchedStudent.id)}
+                      >
+                        👤 학생 카드 보기
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="bq-student-state muted">아직 학생 카드에 없어요</span>
+                      <button
+                        type="button"
+                        className="bq-btn student register"
+                        onClick={() => onRegisterStudent && onRegisterStudent(row)}
+                      >
+                        👤 학생 카드로 등록
+                      </button>
+                    </>
+                  )}
+                </div>
 
                 <div className="bq-card-foot">
                   <span className="bq-code">#{row.id}</span>

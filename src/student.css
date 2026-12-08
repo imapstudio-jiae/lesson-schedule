@@ -1,0 +1,679 @@
+/* ===== 👤 학생 카드 (stu-) ===== */
+/* 노안 사용자 기준: 진한 글씨 · 큰 글씨 · 넉넉한 줄 간격 · 또렷한 대비 */
+
+.stu-page {
+  --stu-ink: #1b1730;
+  --stu-ink2: #35304c;
+  --stu-muted: #55506b;
+  --stu-line: #e3dff0;
+  --stu-line-soft: #efecf7;
+  --stu-violet: #5b41d6;
+  --stu-violet-soft: #f2edff;
+  --stu-mint: #0f766e;
+  --stu-mint-soft: #ecfdf7;
+  --stu-amber: #92400e;
+  --stu-amber-soft: #fff8ea;
+  --stu-shadow: 0 14px 34px -22px rgba(60, 44, 110, 0.4), 0 2px 6px rgba(60, 44, 110, 0.05);
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--stu-ink);
+  min-width: 0;
+}
+
+.stu-page *,
+.stu-page *::before,
+.stu-page *::after { box-sizing: border-box; }
+
+.stu-page button,
+.stu-modal button { font-family: inherit; }
+
+/* ── 머리말 ── */
+.stu-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 2px 2px 0;
+}
+
+.stu-title {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--stu-ink);
+  line-height: 1.3;
+}
+
+.stu-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--stu-muted);
+  word-break: keep-all;
+  line-height: 1.55;
+}
+
+/* ── 버튼 ── */
+.stu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--stu-line);
+  background: #fff;
+  color: var(--stu-ink2);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.stu-btn:hover { background: #f7f5fc; border-color: #cfc7e6; }
+
+.stu-btn.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, #6d4ae8 0%, #5b41d6 100%);
+  color: #fff;
+  box-shadow: 0 8px 18px -10px rgba(91, 65, 214, 0.9);
+}
+
+.stu-btn.primary:hover { background: linear-gradient(135deg, #5d3ada 0%, #4c33c2 100%); color: #fff; }
+
+.stu-btn.small { padding: 7px 11px; font-size: 12.5px; }
+
+.stu-btn.ghost { background: #fff; }
+
+.stu-btn.danger,
+.stu-btn.ghost-danger {
+  border-color: #f0d2c6;
+  background: #fff7f4;
+  color: #9a3412;
+}
+
+.stu-btn.danger:hover,
+.stu-btn.ghost-danger:hover { background: #ffece4; border-color: #e7b6a4; }
+
+.stu-btn.danger.confirming,
+.stu-btn.ghost-danger.confirming {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #fff;
+}
+
+/* ── 필터 · 검색 ── */
+.stu-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stu-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.stu-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--stu-line);
+  background: #fff;
+  color: var(--stu-ink2);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.stu-chip b {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--stu-muted);
+  background: #f2eff9;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stu-chip:hover { border-color: #cfc7e6; background: #faf9fe; }
+
+.stu-chip.active {
+  border-color: #5b41d6;
+  background: #5b41d6;
+  color: #fff;
+}
+
+.stu-chip.active b { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+.stu-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 250px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--stu-line);
+  background: #fff;
+  color: var(--stu-muted);
+}
+
+.stu-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--stu-ink);
+}
+
+.stu-search input::placeholder { color: #8c86a3; }
+
+/* ── 카드 그리드 ── */
+.stu-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(318px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.stu-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  height: 100%;
+  padding: 15px 16px 13px;
+  border-radius: 18px;
+  border: 1px solid var(--stu-line-soft);
+  border-left: 5px solid #cfc7e6;
+  background: #fff;
+  box-shadow: var(--stu-shadow);
+  min-width: 0;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.stu-card:hover { box-shadow: 0 18px 38px -22px rgba(60, 44, 110, 0.5), 0 2px 8px rgba(60, 44, 110, 0.07); }
+
+.stu-card.stu-status-active { border-left-color: #12a088; }
+.stu-card.stu-status-paused { border-left-color: #e0a53a; }
+.stu-card.stu-status-trial { border-left-color: #7c5cf0; }
+
+.stu-card.is-focused {
+  box-shadow: 0 0 0 3px rgba(91, 65, 214, 0.28), 0 18px 38px -20px rgba(60, 44, 110, 0.5);
+  animation: stu-focus-pop 0.9s ease 2;
+}
+
+@keyframes stu-focus-pop {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+  100% { transform: translateY(0); }
+}
+
+/* ── 카드 머리 ── */
+.stu-card-head { display: flex; align-items: center; gap: 11px; }
+
+.stu-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  font-weight: 800;
+  color: #3f2f9c;
+  background: linear-gradient(135deg, #efeaff 0%, #e2f7f2 100%);
+  border: 1px solid #dfd8f6;
+}
+
+.stu-status-paused .stu-avatar {
+  color: #8a5300;
+  background: linear-gradient(135deg, #fff4de 0%, #fdeacc 100%);
+  border-color: #f2ddb4;
+}
+
+.stu-status-trial .stu-avatar {
+  color: #4b2fa8;
+  background: linear-gradient(135deg, #f0eaff 0%, #e7f0ff 100%);
+  border-color: #dcd2fa;
+}
+
+.stu-head-text { min-width: 0; }
+
+.stu-name {
+  font-size: 18.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--stu-ink);
+  line-height: 1.25;
+}
+
+.stu-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+
+.stu-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  border: 1px solid transparent;
+}
+
+.stu-badge.active { color: #076a5b; background: #e6fbf4; border-color: #a9e7d8; }
+.stu-badge.paused { color: #8a5300; background: #fff6e6; border-color: #f3d9a6; }
+.stu-badge.trial { color: #4b2fa8; background: #f4efff; border-color: #d8ccff; }
+
+.stu-subject {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #3c3654;
+  background: #f5f4fa;
+  border: 1px solid #e7e4f2;
+}
+
+/* ── 카드 정보 ── */
+.stu-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+  margin: 0;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: #faf9fd;
+  border: 1px solid #f0edf8;
+}
+
+.stu-fact { min-width: 0; }
+
+.stu-fact dt {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--stu-muted);
+  letter-spacing: 0.01em;
+}
+
+.stu-fact dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--stu-ink);
+  line-height: 1.42;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.stu-fact dd.stu-time { font-size: 14px; }
+
+.stu-fact dd.stu-fee {
+  font-size: 16px;
+  font-weight: 800;
+  color: #43309e;
+  font-variant-numeric: tabular-nums;
+}
+
+.stu-muted { color: #7c7690; font-weight: 600; }
+
+/* ── 연락처 ── */
+.stu-contacts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px dashed #e2dcf2;
+  background: #fdfcff;
+}
+
+.stu-contact { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+
+.stu-contact-label {
+  flex: none;
+  min-width: 62px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--stu-muted);
+}
+
+.stu-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #1f3fb5;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.stu-phone:hover { text-decoration: underline; }
+
+.stu-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #ddd6ee;
+  background: #fff;
+  color: #4a4463;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.stu-copy:hover { background: #f4f1fc; border-color: #c8bdea; }
+
+.stu-memo {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #f7fbf9;
+  border: 1px solid #e4f2ec;
+  color: #2b3b36;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.stu-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px solid #f1eef8;
+}
+
+/* ── 빈 화면 ── */
+.stu-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 44px 20px;
+  border-radius: 18px;
+  border: 1px dashed #ddd6ee;
+  background: #fdfcff;
+  text-align: center;
+}
+
+.stu-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #f2edff;
+  color: #5b41d6;
+}
+
+.stu-empty h3 { font-size: 16px; font-weight: 800; color: var(--stu-ink); }
+.stu-empty p { font-size: 13px; font-weight: 600; color: var(--stu-muted); word-break: keep-all; max-width: 420px; line-height: 1.6; }
+
+/* ── 학생 추가·수정 창 ── */
+.stu-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(35, 28, 66, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.stu-modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 18px 18px 16px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 30px 60px -20px rgba(35, 28, 66, 0.5);
+}
+
+.stu-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stu-modal-head h3 { font-size: 16px; font-weight: 800; color: #1b1730; }
+
+.stu-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid #e6e2f0;
+  background: #fff;
+  color: #4a4463;
+  cursor: pointer;
+}
+
+.stu-icon-btn:hover { background: #f5f3fb; }
+
+.stu-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+
+.stu-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.stu-field-wide { grid-column: 1 / -1; }
+
+.stu-field > span {
+  font-size: 12px;
+  font-weight: 800;
+  color: #4d4763;
+}
+
+.stu-field input,
+.stu-field select,
+.stu-field textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #e0dcee;
+  background: #fff;
+  color: #1b1730;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.stu-field textarea { resize: vertical; min-height: 70px; }
+
+.stu-field input:focus,
+.stu-field select:focus,
+.stu-field textarea:focus {
+  outline: none;
+  border-color: #8b6ff0;
+  box-shadow: 0 0 0 3px rgba(124, 92, 240, 0.16);
+}
+
+.stu-status-picker { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.stu-status-option {
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid #e0dcee;
+  background: #fff;
+  color: #4d4763;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.stu-status-option.active.active { border-color: #12a088; background: #e6fbf4; color: #076a5b; }
+.stu-status-option.paused.active { border-color: #e0a53a; background: #fff6e6; color: #8a5300; }
+.stu-status-option.trial.active { border-color: #7c5cf0; background: #f4efff; color: #4b2fa8; }
+
+.stu-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid #f0edf8;
+}
+
+.stu-modal-actions { display: flex; align-items: center; gap: 7px; }
+
+/* ── 문의 → 학생 카드 등록 창 ── */
+.stu-reg-modal { max-width: 560px; }
+
+.stu-reg-summary {
+  padding: 11px 13px;
+  margin-bottom: 13px;
+  border-radius: 12px;
+  background: #f7f5ff;
+  border: 1px solid #e5dfff;
+}
+
+.stu-reg-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stu-reg-summary-head b { font-size: 15px; font-weight: 800; color: #2a2350; }
+
+.stu-reg-code {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b6580;
+  font-variant-numeric: tabular-nums;
+}
+
+.stu-reg-summary p {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4d4763;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.stu-reg-summary p.stu-reg-notes {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #dcd4fb;
+  color: #35304c;
+}
+
+.stu-reg-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.stu-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e4e0f0;
+  background: #fdfdff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.stu-check.on { border-color: #b9a8f5; background: #faf7ff; }
+
+.stu-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: #5b41d6;
+  cursor: pointer;
+}
+
+.stu-check-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+.stu-check-body b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #241f3d;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.stu-check-body em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: #55506b;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.stu-reg-modal .stu-modal-foot .stu-btn.primary:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* ── 모바일 ── */
+@media (max-width: 720px) {
+  .stu-page { gap: 12px; }
+  .stu-title { font-size: 19px; }
+  .stu-sub { font-size: 12.5px; }
+  .stu-toolbar { gap: 8px; }
+  .stu-filters { width: 100%; }
+  .stu-chip { padding: 7px 11px; font-size: 12.5px; }
+  .stu-search { width: 100%; min-width: 0; }
+  .stu-grid { grid-template-columns: 1fr; gap: 11px; }
+  .stu-card { padding: 13px 13px 12px; border-radius: 16px; gap: 10px; }
+  .stu-name { font-size: 17.5px; }
+  .stu-fact dd { font-size: 13.5px; }
+  .stu-fact dd.stu-fee { font-size: 15.5px; }
+  .stu-phone { font-size: 14px; }
+  .stu-memo { font-size: 12.5px; }
+  .stu-form-grid { grid-template-columns: 1fr; }
+  .stu-modal { padding: 15px 14px 14px; border-radius: 18px; }
+  .stu-head .stu-btn.primary { width: 100%; }
+}
+
+@media (max-width: 380px) {
+  .stu-facts { grid-template-columns: 1fr; }
+  .stu-contact-label { min-width: 56px; }
+  .stu-phone { font-size: 13.5px; }
+}

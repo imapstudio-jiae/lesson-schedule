@@ -206,7 +206,7 @@ export default function Header({
         </div>
       </div>
 
-      {/* 상단 탭 전환: 📅 시간표 ↔ 💰 레슨비 정산 ↔ 🎤 공연 기획 ↔ 📬 홈페이지 문의 */}
+      {/* 상단 탭 전환: 📅 시간표 ↔ 💰 레슨비 정산 ↔ 🎤 공연 기획 ↔ 📬 홈페이지 문의 ↔ 👤 학생 */}
       <div className="app-tab-bar">
         <div className="app-tab-track" role="tablist" aria-label="페이지 전환">
           <button
@@ -254,6 +254,15 @@ export default function Header({
               </span>
             )}
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'students'}
+            className={`app-tab${activeTab === 'students' ? ' active' : ''}`}
+            onClick={() => onChangeTab && onChangeTab('students')}
+          >
+            <span className="app-tab-emoji">👤</span> 학생
+          </button>
         </div>
         <span className="app-tab-note">
           {activeTab === 'fees'
@@ -262,12 +271,14 @@ export default function Header({
               ? '공연별 셋리스트를 지애 님·인웅쌤이 함께 고쳐요'
               : activeTab === 'inquiries'
                 ? '홈페이지 상담 신청이 들어오면 새로고침 없이 바로 떠요'
-                : '레슨 일정과 메모는 그대로, 정산·공연은 오른쪽 탭에서'}
+                : activeTab === 'students'
+                  ? '학생 연락처·수업 정보를 한 장에 모았어요 · 눌러서 바로 전화·번호 복사'
+                  : '레슨 일정과 메모는 그대로, 정산·공연·문의·학생은 오른쪽 탭에서'}
         </span>
       </div>
 
-      {/* 연월 네비게이터 & 빠른 이동 (공연 기획·홈페이지 문의 탭에서는 월 개념이 없어 숨김) */}
-      {activeTab !== 'concert' && activeTab !== 'inquiries' && (
+      {/* 연월 네비게이터 & 빠른 이동 (공연 기획·홈페이지 문의·학생 탭에서는 월 개념이 없어 숨김) */}
+      {activeTab !== 'concert' && activeTab !== 'inquiries' && activeTab !== 'students' && (
       <div className="month-nav-bar">
         <div className="month-display-group">
           <button 

@@ -8,6 +8,8 @@ import MemoDetailModal from './components/MemoDetailModal';
 import FeePage from './components/FeePage';
 import ConcertPage from './components/ConcertPage';
 import BookingInquiriesPage from './components/BookingInquiriesPage';
+import StudentPage from './components/StudentPage';
+import StudentRegisterModal from './components/StudentRegisterModal';
 
 import { 
   getStoredStudioId, 
@@ -23,6 +25,17 @@ import {
 
 import { realtimeSync } from './realtimeSync';
 import { getSupabaseData, saveSupabaseData, listKeys } from './supabase';
+import { normalizeFeeData, feeStorageKey, DEFAULT_SESSION_GOAL } from './feeDefaults';
+import {
+  STUDENTS_KEY,
+  defaultStudents,
+  normalizeStudentsData,
+  studentsPayload,
+  loadLocalStudents,
+  saveLocalStudents,
+  todayStamp,
+  formFromLessonType
+} from './studentDefaults';
 import useBookingInquiries from './useBookingInquiries';
 import ToastNotification from './components/ToastNotification';
 import {
@@ -71,7 +84,7 @@ export default function App({ onLock }) {
   const [currentYear, setCurrentYear] = useState(initialDate.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(initialDate.getMonth() + 1);
 
-  // 상단 페이지 탭: 'schedule' (📅 시간표) | 'fees' (💰 레슨비 정산) | 'concert' (🎤 공연 기획) | 'inquiries' (📬 홈페이지 문의)
+  // 상단 페이지 탭: 'schedule' (📅 시간표) | 'fees' (💰 레슨비 정산) | 'concert' (🎤 공연 기획) | 'inquiries' (📬 홈페이지 문의) | 'students' (👤 학생)
   const [activeTab, setActiveTab] = useState('schedule');
 
   // 스튜디오 기본 정보
@@ -194,6 +207,54 @@ export default function App({ onLock }) {
   }, [addToast]);
 
   const inquiries = useBookingInquiries(handleNewInquiry);
+
+  // ── 👤 학생 카드 (studio_schedule 의 students_v1 · 이 기기에는 보조 백업만) ──
+  const [students, setStudents] = useState(() => loadLocalStudents() || defaultStudents());
+  const [focusStudentId, setFocusStudentId] = useState('');
+  const [registerInquiry, setRegisterInquiry] = useState(null); // 홈페이지 문의 → 학생 카드 등록 창
+  const [registerSaving, setRegisterSaving] = useState(false);
+  const focusTimerRef = useRef(null);
+
+  // 등록 창도 휴대폰 뒤로 가기로 닫히게 (히스토리 칸 정리 포함)
+  const closeRegisterModal = useModalBack(Boolean(registerInquiry), () => setRegisterInquiry(null));
+
+  // 학생 명단 저장: 화면 + 이 기기 + 클라우드(students_v1) + 다른 기기 실시간
+  const persistStudents = useCallback((list) => {
+    setStudents(list);
+    saveLocalStudents(list);
+    const payload = studentsPayload(list);
+    realtimeSync.broadcastUpdate(STUDENTS_KEY, payload);
+    saveSupabaseData(STUDENTS_KEY, payload).catch(() => {});
+  }, []);
+
+  // 학생 명단 첫 불러오기 — 클라우드에 저장된 명단이 있으면 그것으로 맞춘다
+  useEffect(() => {
+    let cancelled = false;
+
+    getSupabaseData(STUDENTS_KEY).then((cloud) => {
+      if (cancelled) return;
+      const list = normalizeStudentsData(cloud);
+      if (list && list.length) {
+        setStudents(list);
+        saveLocalStudents(list);
+      }
+    });
+
+    const unsubscribe = realtimeSync.subscribe(({ payloadKey, data }) => {
+      if (payloadKey !== STUDENTS_KEY || !data) return;
+      const list = normalizeStudentsData(data);
+      if (list) {
+        setStudents(list);
+        saveLocalStudents(list);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      clearTimeout(focusTimerRef.current);
+    };
+  }, []);
 
   // 무한 업데이트 루프 방지용 플래그
   const isRemoteUpdating = useRef(false);
@@ -1049,6 +1110,161 @@ export default function App({ onLock }) {
     }
   };
 
+  // ── 👤 학생 카드 추가 · 수정 · 삭제 ──
+  const handleSaveStudent = useCallback((student) => {
+    const exists = student.id && students.some((s) => s.id === student.id);
+    const next = exists
+      ? students.map((s) => (s.id === student.id ? { ...s, ...student } : s))
+      : [
+          ...students,
+          {
+            ...student,
+            id: student.id || `student-${Date.now()}`,
+            form: student.form || formFromLessonType(student.lessonType),
+            registeredAt: student.registeredAt || todayStamp(),
+            createdAt: Date.now()
+          }
+        ];
+    persistStudents(next);
+  }, [students, persistStudents]);
+
+  const handleDeleteStudent = useCallback((id) => {
+    persistStudents(students.filter((s) => s.id !== id));
+    if (focusStudentId === id) setFocusStudentId('');
+  }, [students, persistStudents, focusStudentId]);
+
+  // 홈페이지 문의 카드의 「👤 학생 카드 보기」 — 학생 탭으로 가서 그 카드를 비춰 준다
+  const handleOpenStudent = useCallback((id) => {
+    if (!id) return;
+    setFocusStudentId(id);
+    handleChangeTab('students');
+    clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = setTimeout(() => setFocusStudentId(''), 6000);
+  }, [handleChangeTab]);
+
+  // ── 홈페이지 문의 → 학생 카드 등록 (+ 이번 달 시간표 · 정산 명단 · 문의 상태) ──
+  const handleRegisterStudentFromInquiry = useCallback(async (payload) => {
+    if (!registerInquiry || !payload || !payload.student) return;
+    const row = registerInquiry;
+    setRegisterSaving(true);
+
+    const newStudent = {
+      ...payload.student,
+      id: `student-${Date.now()}`,
+      form: formFromLessonType(payload.student.lessonType),
+      registeredAt: payload.student.registeredAt || todayStamp(),
+      createdAt: Date.now()
+    };
+
+    persistStudents([...students, newStudent]);
+    const notes = ['학생 카드에 추가'];
+
+    // 1) 이번 달 시간표에도 추가 — 이미 카드가 있는 칸은 건드리지 않는다
+    if (payload.addToSchedule && payload.dayKey && payload.time) {
+      const slotKey = `${payload.dayKey}-${payload.time}`;
+      if (lessons[slotKey]) {
+        notes.push(`${payload.day} ${payload.time} 칸에 이미 카드가 있어 시간표에는 넣지 않았어요`);
+      } else {
+        const newLesson = {
+          id: `l-${Date.now()}`,
+          studentName: newStudent.name,
+          lessonType: newStudent.lessonType,
+          color: 'lavender',
+          memo: '',
+          day: payload.dayKey,
+          time: payload.time
+        };
+        const nextLessons = { ...lessons, [slotKey]: newLesson };
+        setLessons(nextLessons);
+        persistMonthData(notice, nextLessons, memoCards);
+        notes.push(`${yearMonthLabel} 시간표 ${payload.day} ${payload.time}에 추가`);
+      }
+    }
+
+    // 2) 이번 달 레슨비 정산 명단에도 추가 — 같은 이름이 있으면 넣지 않는다
+    if (payload.addToFees) {
+      try {
+        const feeKey = feeStorageKey(yearMonthKey);
+        let feeRaw = null;
+        try {
+          feeRaw = JSON.parse(localStorage.getItem(feeKey) || 'null');
+        } catch (e) {
+          feeRaw = null;
+        }
+        if (!feeRaw || !Array.isArray(feeRaw.students) || feeRaw.students.length === 0) {
+          feeRaw = await getSupabaseData(feeKey);
+        }
+
+        const feeData = normalizeFeeData(feeRaw, yearMonthKey);
+        if (feeData.students.some((s) => s.name === newStudent.name)) {
+          notes.push('정산 명단에 이미 있음');
+        } else {
+          const feeStudent = {
+            id: `stu-${Date.now()}`,
+            name: newStudent.name,
+            form: newStudent.form,
+            freq: newStudent.freq,
+            rate: newStudent.fee,
+            schedule: newStudent.schedule,
+            memo: newStudent.memo,
+            sessions: { enabled: false, done: 0, goal: DEFAULT_SESSION_GOAL },
+            ensembleCount: 0,
+            ensembleDivisor: null,
+            status: 'unpaid',
+            paidDate: ''
+          };
+          const feeStudents = [...feeData.students, feeStudent];
+          const unit = Number(feeData.manageFee?.unit) || 10000;
+          const nextFee = {
+            ...feeData,
+            students: feeStudents,
+            manageFee: {
+              ...feeData.manageFee,
+              amount: feeData.manageFee?.mode === 'manual'
+                ? feeData.manageFee.amount
+                : feeStudents.length * unit
+            },
+            updatedAt: Date.now()
+          };
+          localStorage.setItem(feeKey, JSON.stringify(nextFee));
+          saveSupabaseData(feeKey, nextFee).catch(() => {});
+          realtimeSync.broadcastUpdate(feeKey, nextFee);
+          notes.push(`${yearMonthLabel} 정산 명단에 추가`);
+        }
+      } catch (e) {
+        notes.push('정산 명단에는 넣지 못했어요');
+      }
+    }
+
+    // 3) 문의 상태를 상담 완료로
+    if (payload.completeInquiry) {
+      const ok = await inquiries.changeStatus(row.id, 'completed');
+      if (ok) notes.push('문의는 상담 완료로 변경');
+    }
+
+    closeRegisterModal();
+    setRegisterSaving(false);
+    setFocusStudentId(newStudent.id);
+    addToast({
+      title: '학생 카드 등록 완료',
+      message: `${newStudent.name} 님 · ${notes.join(' · ')}`,
+      type: 'lesson'
+    });
+  }, [
+    registerInquiry,
+    students,
+    persistStudents,
+    lessons,
+    notice,
+    memoCards,
+    persistMonthData,
+    yearMonthLabel,
+    yearMonthKey,
+    inquiries,
+    addToast,
+    closeRegisterModal
+  ]);
+
   return (
     <div className="app-container">
       {/* 1. 상단 헤더 & 연월 네비게이터 (설정 모달 없이 자동 실시간 동기화 상태 표시) */}
@@ -1069,7 +1285,19 @@ export default function App({ onLock }) {
       />
 
       {activeTab === 'inquiries' ? (
-        <BookingInquiriesPage inquiries={inquiries} />
+        <BookingInquiriesPage
+          inquiries={inquiries}
+          students={students}
+          onOpenStudent={handleOpenStudent}
+          onRegisterStudent={(row) => setRegisterInquiry(row)}
+        />
+      ) : activeTab === 'students' ? (
+        <StudentPage
+          students={students}
+          focusStudentId={focusStudentId}
+          onSaveStudent={handleSaveStudent}
+          onDeleteStudent={handleDeleteStudent}
+        />
       ) : activeTab === 'fees' ? (
         <FeePage
           year={currentYear}
@@ -1125,6 +1353,17 @@ export default function App({ onLock }) {
         studentHistories={studentHistories}
         onDeleteStudentHistory={handleDeleteStudentHistory}
       />
+
+      {/* 홈페이지 문의 → 학생 카드 등록 창 */}
+      {registerInquiry ? (
+        <StudentRegisterModal
+          inquiry={registerInquiry}
+          yearMonthLabel={yearMonthLabel}
+          saving={registerSaving}
+          onClose={closeRegisterModal}
+          onSubmit={handleRegisterStudentFromInquiry}
+        />
+      ) : null}
 
       {/* 메모 카드 / 항목 세부 내용 & 날짜별 이력 관리 모달 */}
       {(() => {

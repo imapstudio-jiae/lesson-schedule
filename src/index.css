@@ -478,15 +478,15 @@ input:focus, textarea:focus, select:focus {
   .app-tab {
     flex: 1;
     justify-content: center;
-    padding: 10px 4px;
-    font-size: 12.5px;
-    gap: 4px;
+    padding: 10px 2px;
+    font-size: 12px;
+    gap: 3px;
     white-space: nowrap;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
     min-width: 0;
   }
   .app-tab .app-tab-emoji {
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .app-tab-label-full { display: none; }
   .app-tab-label-short { display: inline; }
@@ -496,6 +496,16 @@ input:focus, textarea:focus, select:focus {
     padding: 0 4px;
     font-size: 9.5px;
   }
+}
+
+/* 5개 탭이 360px 에서도 한 줄에 들어가도록 아주 좁은 화면은 글씨를 한 단계 더 줄인다 */
+@media (max-width: 380px) {
+  .app-tab {
+    font-size: 11.5px;
+    gap: 2px;
+    padding: 10px 1px;
+  }
+  .app-tab .app-tab-emoji { font-size: 12px; }
 }
 
 .month-nav-bar {

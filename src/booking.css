@@ -537,6 +537,58 @@
   border-top: 1px solid var(--bq-line-soft);
 }
 
+/* ── 문의 ↔ 학생 카드 연결 줄 ── */
+.bq-student {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f8f6ff;
+  border: 1px solid #e8e2fa;
+}
+
+.bq-student-state {
+  font-size: 12px;
+  font-weight: 800;
+  color: #3f2f9c;
+  letter-spacing: -0.01em;
+}
+
+.bq-student-state.muted { color: #6b6580; font-weight: 700; }
+
+.bq-student-state .bq-student-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  border: 1px solid transparent;
+  vertical-align: 1px;
+}
+
+.bq-student-tag.paused { color: #8a5300; background: #fff6e6; border-color: #f3d9a6; }
+.bq-student-tag.trial { color: #4b2fa8; background: #f4efff; border-color: #d8ccff; }
+.bq-student-tag.active { color: #076a5b; background: #e6fbf4; border-color: #a9e7d8; }
+
+.bq-btn.student {
+  border-color: #cdbfff;
+  background: #f3eeff;
+  color: #4326b5;
+  font-size: 12px;
+  min-height: 34px;
+}
+
+.bq-btn.student:hover { background: #6d4ae8; border-color: #6d4ae8; color: #fff; }
+
+.bq-btn.student.register { border-color: #a9e5d7; background: #eefbf7; color: #0a6255; }
+.bq-btn.student.register:hover { background: #12a088; border-color: #12a088; color: #fff; }
+
 .bq-code {
   font-size: 11px;
   font-weight: 700;
@@ -738,6 +790,8 @@
   .bq-hope { font-size: 13.5px; }
 
   .bq-card-foot { align-items: stretch; }
+  .bq-student { flex-direction: column; align-items: stretch; gap: 6px; }
+  .bq-student .bq-btn { width: 100%; }
   .bq-actions { width: 100%; }
   .bq-btn { flex: 1 1 auto; min-height: 38px; padding: 8px 8px; font-size: 12px; }
   .bq-saved, .bq-saving { flex: 1 1 100%; justify-content: center; }
