@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Plus, Search, Edit2, Trash2, X, Wallet, ChevronDown } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, X, Wallet, ChevronDown, Lock, LockOpen } from 'lucide-react';
 import { getSupabaseData, saveSupabaseData, listKeys } from '../supabase';
 import { realtimeSync } from '../realtimeSync';
 import {
@@ -13,6 +13,14 @@ import {
   todayStamp,
   formatDate,
   DEFAULT_SESSION_GOAL,
+  SETTLEMENT_CUTOFF_DAY,
+  settlementMonthOf,
+  isSettlementClosed,
+  extraPaymentsOf,
+  extraAmountOf,
+  normalizeExtraPayments,
+  makeExtraPayment,
+  studentPaidTotalOf,
   MAX_ENSEMBLE_COUNT,
   clampEnsembleCount,
   perSessionRateOf,
@@ -39,14 +47,23 @@ const EMPTY_STUDENT = {
   memo: '',
   sessions: { enabled: false, done: 0, goal: DEFAULT_SESSION_GOAL },
   ensembleCount: 0,
-  ensembleDivisor: null
+  ensembleDivisor: null,
+  extraPayments: []
 };
 
 // 횟수 차감(4회권) 진행 회차 카운터 — 0/4회, +/−, 남은 N회 또는 4회 완료
-function SessionCounter({ student, onChange }) {
+// 마감된 달(locked)에는 숫자만 또렷하게 보여 주고 버튼은 눌리지 않게 한다.
+function SessionCounter({ student, onChange, locked = false }) {
   const sess = student.sessions || { enabled: false, done: 0, goal: DEFAULT_SESSION_GOAL };
 
   if (!sess.enabled) {
+    if (locked) {
+      return (
+        <span className="fee-sess-idle is-readonly" title="마감된 달이라 회차를 바꿀 수 없어요">
+          회차 관리
+        </span>
+      );
+    }
     return (
       <button
         type="button"
@@ -65,14 +82,14 @@ function SessionCounter({ student, onChange }) {
   const complete = done >= goal;
 
   return (
-    <div className={`fee-sess${complete ? ' complete' : ''}`}>
+    <div className={`fee-sess${complete ? ' complete' : ''}${locked ? ' is-locked' : ''}`}>
       <button
         type="button"
         className="fee-sess-btn"
         onClick={() => onChange({ ...sess, done: Math.max(0, done - 1), goal })}
-        disabled={done <= 0}
+        disabled={locked || done <= 0}
         aria-label={`${student.name} 회차 차감`}
-        title="회차 차감"
+        title={locked ? '마감된 달이라 바꿀 수 없어요' : '회차 차감'}
       >
         −
       </button>
@@ -81,9 +98,9 @@ function SessionCounter({ student, onChange }) {
         type="button"
         className="fee-sess-btn plus"
         onClick={() => onChange({ ...sess, done: Math.min(goal, done + 1), goal })}
-        disabled={complete}
+        disabled={locked || complete}
         aria-label={`${student.name} 회차 추가`}
-        title="회차 추가"
+        title={locked ? '마감된 달이라 바꿀 수 없어요' : '회차 추가'}
       >
         +
       </button>
@@ -94,7 +111,7 @@ function SessionCounter({ student, onChange }) {
 
 // 🎸 인웅쌤 합주 횟수 카운터 — 이번 달 참여 횟수를 0~8회로 +/−
 //   `회당 단가 × 횟수 = 금액`만 진하게 보여 주고, 0회는 담백하게 `0원`만 둔다.
-function EnsembleCounter({ student, onChange }) {
+function EnsembleCounter({ student, onChange, locked = false }) {
   const count = ensembleCountOf(student);
   const per = perSessionRateOf(student);
   const amount = per * count;
@@ -102,15 +119,15 @@ function EnsembleCounter({ student, onChange }) {
   const held = !paid && count > 0;
 
   return (
-    <div className={`fee-sess fee-ens-cell${count > 0 ? ' on' : ''}${held ? ' held' : ''}`}>
+    <div className={`fee-sess fee-ens-cell${count > 0 ? ' on' : ''}${held ? ' held' : ''}${locked ? ' is-locked' : ''}`}>
       <div className="fee-ens-stepper">
         <button
           type="button"
           className="fee-sess-btn"
           onClick={() => onChange(clampEnsembleCount(count - 1))}
-          disabled={count <= 0}
+          disabled={locked || count <= 0}
           aria-label={`${student.name} 합주 횟수 빼기`}
-          title="합주 횟수 −1"
+          title={locked ? '마감된 달이라 바꿀 수 없어요' : '합주 횟수 −1'}
         >
           −
         </button>
@@ -119,9 +136,9 @@ function EnsembleCounter({ student, onChange }) {
           type="button"
           className="fee-sess-btn plus"
           onClick={() => onChange(clampEnsembleCount(count + 1))}
-          disabled={count >= MAX_ENSEMBLE_COUNT}
+          disabled={locked || count >= MAX_ENSEMBLE_COUNT}
           aria-label={`${student.name} 합주 횟수 더하기`}
-          title="합주 횟수 +1"
+          title={locked ? '마감된 달이라 바꿀 수 없어요' : '합주 횟수 +1'}
         >
           +
         </button>
@@ -134,6 +151,81 @@ function EnsembleCounter({ student, onChange }) {
       ) : (
         <span className="fee-ens-amount zero">0원</span>
       )}
+    </div>
+  );
+}
+
+// ➕ 추가 입금 — 한 학생이 이월분·당월분처럼 두 번 이상 입금했을 때
+// 날짜·금액·메모를 각각 남긴다. 줄은 1명 그대로라 관리비(1명당 10,000원)는 늘지 않는다.
+function ExtraPaymentRows({ student, locked, onPatch, onRemove }) {
+  const [confirmId, setConfirmId] = useState(null);
+  const pays = extraPaymentsOf(student);
+  if (!pays.length) return null;
+
+  return (
+    <div className="fee-pay-list">
+      {pays.map((p, i) => (
+        <div className={`fee-pay-item${confirmId === p.id ? ' confirming' : ''}`} key={p.id} data-pay-id={p.id}>
+          <span className="fee-pay-idx">추가 {i + 1}</span>
+          <input
+            type="date"
+            className="fee-pay-date"
+            value={p.paidDate || ''}
+            onChange={(e) => onPatch(p.id, { paidDate: e.target.value })}
+            disabled={locked}
+            aria-label={`${student.name} 추가 입금 ${i + 1} 입금일`}
+          />
+          <label className="fee-money-input fee-pay-amount">
+            <input
+              type="text"
+              inputMode="numeric"
+              value={p.amount ? num(p.amount) : ''}
+              placeholder="0"
+              onChange={(e) => onPatch(p.id, { amount: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 })}
+              onFocus={(e) => e.target.select()}
+              disabled={locked}
+              aria-label={`${student.name} 추가 입금 ${i + 1} 금액`}
+            />
+            <span>원</span>
+          </label>
+          <input
+            type="text"
+            className="fee-pay-memo"
+            value={p.memo || ''}
+            placeholder="예: 11월 이월분"
+            onChange={(e) => onPatch(p.id, { memo: e.target.value })}
+            disabled={locked}
+            aria-label={`${student.name} 추가 입금 ${i + 1} 메모`}
+          />
+          {confirmId === p.id ? (
+            <span className="fee-pay-confirm" role="group" aria-label="추가 입금 기록 지우기 확인">
+              <button
+                type="button"
+                className="fee-pay-confirm-yes"
+                onClick={() => { onRemove(p.id); setConfirmId(null); }}
+              >
+                지우기
+              </button>
+              <button type="button" className="fee-pay-confirm-no" onClick={() => setConfirmId(null)}>
+                취소
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="fee-icon-btn danger"
+              onClick={() => setConfirmId(p.id)}
+              disabled={locked}
+              title={locked
+                ? '마감된 달이라 지울 수 없어요'
+                : `${formatDate(p.paidDate)} ${won(p.amount)} 기록 지우기`}
+              aria-label={`${student.name} 추가 입금 ${i + 1} 지우기`}
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -162,16 +254,20 @@ function ScheduleText({ value }) {
   );
 }
 
-function StatusButton({ status, onClick }) {
+function StatusButton({ status, onClick, locked = false }) {
   return (
     <button
       type="button"
-      className={`fee-status ${status}`}
+      className={`fee-status ${status}${locked ? ' is-locked' : ''}`}
       onClick={onClick}
-      title="누르면 확인 창이 뜹니다 · 미확인 → 입금완료 → 면제 순서"
+      disabled={locked}
+      title={locked
+        ? '마감된 달이라 입금 상태를 바꿀 수 없어요'
+        : '누르면 확인 창이 뜹니다 · 미확인 → 입금완료 → 면제 순서'}
     >
       <i className="fee-status-dot" />
       {STATUS_LABEL[status]}
+      {locked ? <span className="fee-status-lock" aria-hidden="true">🔒</span> : null}
     </button>
   );
 }
@@ -240,6 +336,49 @@ function StatusConfirmModal({ student, ymLabel, onCancel, onConfirm }) {
   );
 }
 
+// 마감된 달의 「잠금 해제」 확인 창 — 정말 고칠 때만 풀도록 한 번 더 묻는다
+function UnlockConfirmModal({ ymLabel, onCancel, onConfirm }) {
+  const cancelRef = useRef(null);
+
+  useEffect(() => {
+    cancelRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="fee-modal-overlay fee-confirm-overlay"
+      onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
+    >
+      <div className="fee-confirm" role="dialog" aria-modal="true" aria-labelledby="fee-unlock-title">
+        <p className="fee-confirm-kicker">🔒 마감된 달</p>
+        <h3 id="fee-unlock-title" className="fee-confirm-title">
+          {ymLabel} 정산 잠금을
+          <br />
+          풀까요?
+        </h3>
+        <p className="fee-confirm-sub">
+          지난 달 금액을 고치면 <b>이번 달 정산에서 빠질 수 있어요.</b>
+          <br />
+          정말 고칠 때만 풀고, 끝나면 다시 잠가 주세요.
+        </p>
+        <div className="fee-confirm-actions">
+          <button type="button" className="fee-confirm-btn cancel" onClick={onCancel} ref={cancelRef}>
+            아니요, 잠긴 채로 둘게요
+          </button>
+          <button type="button" className="fee-confirm-btn ok" onClick={onConfirm}>
+            네, 잠금을 풀게요
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StudentModal({ mode, initial, onClose, onSave, onDelete }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_STUDENT, ...(initial || {}) }));
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -259,6 +398,7 @@ function StudentModal({ mode, initial, onClose, onSave, onDelete }) {
         goal: Math.max(1, Number(form.sessions?.goal) || DEFAULT_SESSION_GOAL)
       },
       ensembleCount: clampEnsembleCount(form.ensembleCount),
+      extraPayments: normalizeExtraPayments(form.extraPayments),
       ensembleDivisor: Number(form.ensembleDivisor) === 4 || Number(form.ensembleDivisor) === 8
         ? Number(form.ensembleDivisor)
         : null
@@ -494,15 +634,36 @@ function FeePageActive({ year, month }) {
   const [statusConfirm, setStatusConfirm] = useState(null); // 확인 창을 띄운 학생
   const [ensOpen, setEnsOpen] = useState(false); // 합주·앙상블 학생별 내역 펼침 여부 (기본 접힘)
 
+  // ── 🔒 마감된 달 잠금 ──
+  // 정산은 25일 마감 · 26일 지급. 지난 달(또는 25일이 지난 이번 달)은 기본적으로 잠긴다.
+  // 25일 이후 입금분을 실수로 지난 달에 넣으면 그 달 정산이 바뀌어 이번 달 정산에서 빠지기 때문.
+  const closedByDate = isSettlementClosed(ym);
+  const [unlockConfirm, setUnlockConfirm] = useState(false);
+  const [unlockedClosed, setUnlockedClosed] = useState(false); // 정말 고칠 때만 손으로 푼 상태
+  const locked = closedByDate && !unlockedClosed;
+  const todayYm = settlementMonthOf();
+  const todayYmLabel = monthLabel(todayYm);
+
+  // 다른 달로 옮기면 잠금 해제 상태는 다시 잠근다 (열린 채로 두지 않는다)
+  useEffect(() => {
+    setUnlockedClosed(false);
+    setUnlockConfirm(false);
+  }, [ym]);
+
   // 휴대폰 뒤로 가기: 열린 창부터 닫히도록 히스토리에 연결
   const closeStudentModal = useModalBack(Boolean(editing), () => setEditing(null));
   const closeStatusConfirm = useModalBack(Boolean(statusConfirm), () => setStatusConfirm(null));
+  const closeUnlockConfirm = useModalBack(Boolean(unlockConfirm), () => setUnlockConfirm(false));
 
   const dirtyRef = useRef(false);      // 저장 대기 중인 변경이 있는지
   const editedRef = useRef(false);     // 이번 달 화면에서 사용자가 직접 고쳤는지 (클라우드 덮어쓰기 방지)
   const toastTimer = useRef(null);
   const dataRef = useRef(data);
   dataRef.current = data;
+
+  // 잠금 상태를 이벤트 핸들러(apply 등)에서 바로 읽기 위한 ref
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
 
   const showToast = useCallback((message) => {
     setToast(message);
@@ -596,13 +757,18 @@ function FeePageActive({ year, month }) {
   }, [ym, storageKey]);
 
   const apply = useCallback((updater) => {
+    // 마감된 달은 어떤 경로로든 저장하지 않는다 (버튼·입력이 잠겨 있어도 마지막 안전장치)
+    if (lockedRef.current) {
+      showToast('🔒 마감된 달이라 고칠 수 없어요');
+      return;
+    }
     dirtyRef.current = true;
     editedRef.current = true;
     setData((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
       return { ...next, updatedAt: Date.now() };
     });
-  }, []);
+  }, [showToast]);
 
   // ── 변경 시: 로컬 + Supabase + 실시간 동기화 (디바운스 600ms) ──
   useEffect(() => {
@@ -642,12 +808,21 @@ function FeePageActive({ year, month }) {
     const unpaid = students.filter((s) => s.status === 'unpaid');
     const exempt = students.filter((s) => s.status === 'exempt');
     const sumOf = (list) => list.reduce((a, s) => a + (Number(s.rate) || 0), 0);
+    const extraOf = (list) => list.reduce((a, s) => a + extraAmountOf(s), 0);
 
-    const paidAmt = sumOf(paid);
+    // 기본 레슨비(학생 단가)와 따로 들어온 추가 입금(이월분 등)을 나눠 센다.
+    //   · 실입금 합계(paidAmt) = 입금 확인된 기본 레슨비 + 모든 추가 입금
+    //     → 6:4 배분·합주 금액·정산 합계가 모두 이 금액을 기준으로 한다.
+    //   · 학생 수와 학생 관리비(1명당 10,000원)는 students.length 그대로 — 추가 입금으로 늘지 않는다.
+    const paidBase = sumOf(paid);
+    const extraAll = extraOf(students);
+    const extraPaid = extraOf(paid);
+    const extraCount = students.reduce((a, s) => a + extraPaymentsOf(s).length, 0);
+    const paidAmt = paidBase + extraAll;
     const unpaidAmt = sumOf(unpaid);
     const exemptAmt = sumOf(exempt);
-    const total = paidAmt + unpaidAmt; // 청구 합계 — 참고 표시용
-    const pct = total ? Math.round((paidAmt / total) * 100) : 0;
+    const total = paidBase + unpaidAmt; // 청구 합계 — 기본 레슨비 기준 (참고 표시용)
+    const pct = total ? Math.round((paidBase / total) * 100) : 0;
 
     const ratio = clampRatio(data.ratio);
     const homeFee = Number(data.homeFee.amount) || 0;
@@ -710,6 +885,7 @@ function FeePageActive({ year, month }) {
 
     return {
       students, paid, unpaid, exempt, paidAmt, unpaidAmt, exemptAmt, total, lessonBase, pct,
+      paidBase, extraAll, extraPaid, extraCount,
       ratio, homeFee, manageFee, baseExtra, customJiae, customInung,
       ensembleAmt, ensembleWanted, ensembleCapped, regularPaidAmt,
       ensembleRows, ensemblePaidRows, ensembleHeldRows, ensembleSessions, ensembleHeldAmt, legacyItems, legacyExcluded,
@@ -735,6 +911,7 @@ function FeePageActive({ year, month }) {
   }, [data.students, filter, query]);
 
   const visibleSum = visibleStudents.reduce((a, s) => a + (Number(s.rate) || 0), 0);
+  const visibleExtra = visibleStudents.reduce((a, s) => a + extraAmountOf(s), 0);
   const visibleEnsemble = visibleStudents.reduce((a, s) => a + ensembleAmountOf(s), 0);
 
   // ── 학생 조작 ──
@@ -753,7 +930,33 @@ function FeePageActive({ year, month }) {
     }));
 
   // 배지 클릭 → 바로 바꾸지 않고 확인 창만 띄운다 (확인을 눌러야 변경)
-  const requestStatusChange = (student) => setStatusConfirm(student);
+  const requestStatusChange = (student) => {
+    if (lockedRef.current) {
+      showToast('🔒 마감된 달이라 입금 상태를 바꿀 수 없어요');
+      return;
+    }
+    setStatusConfirm(student);
+  };
+
+  // 학생 추가·수정 창도 잠긴 달에서는 열지 않는다
+  const openStudentModal = (mode, student) => {
+    if (lockedRef.current) {
+      showToast('🔒 마감된 달이라 학생 정보를 고칠 수 없어요');
+      return;
+    }
+    setEditing({ mode, student });
+  };
+
+  const confirmUnlock = () => {
+    setUnlockConfirm(false);
+    setUnlockedClosed(true);
+    showToast('잠금을 풀었어요 · 고친 뒤에는 다시 잠가 주세요');
+  };
+
+  const relock = () => {
+    setUnlockedClosed(false);
+    showToast('다시 잠갔어요');
+  };
 
   const confirmStatusChange = () => {
     if (!statusConfirm) return;
@@ -787,6 +990,33 @@ function FeePageActive({ year, month }) {
     showToast('학생을 삭제했어요');
   };
 
+  // ── ➕ 추가 입금 (이월분·당월분을 따로 남긴다) ──
+  //   학생 줄은 1명 그대로 두고, 그 안에 입금 기록만 여러 건 달아 실입금 합계에 더한다.
+  const addExtraPayment = (student) => {
+    if (lockedRef.current) {
+      showToast('🔒 마감된 달이라 입금을 추가할 수 없어요');
+      return;
+    }
+    const seed = makeExtraPayment({ paidDate: student.paidDate || todayStamp() });
+    updateStudent(student.id, { extraPayments: [...extraPaymentsOf(student), seed] });
+  };
+
+  const patchExtraPayment = (studentId, paymentId, patch) =>
+    apply((d) => ({
+      ...d,
+      students: d.students.map((s) => (s.id === studentId
+        ? { ...s, extraPayments: extraPaymentsOf(s).map((p) => (p.id === paymentId ? { ...p, ...patch } : p)) }
+        : s))
+    }));
+
+  const removeExtraPayment = (studentId, paymentId) =>
+    apply((d) => ({
+      ...d,
+      students: d.students.map((s) => (s.id === studentId
+        ? { ...s, extraPayments: extraPaymentsOf(s).filter((p) => p.id !== paymentId) }
+        : s))
+    }));
+
   // ── 추가/차감 항목 ──
   const handleAddItem = () => {
     const amount = Number(String(newItem.amount).replace(/[^\d]/g, ''));
@@ -812,7 +1042,52 @@ function FeePageActive({ year, month }) {
   const manageAuto = data.manageFee.mode === 'auto';
 
   return (
-    <section className="fee-page">
+    <section
+      className={`fee-page${locked ? ' is-locked' : ''}`}
+      data-locked={locked ? '1' : '0'}
+      data-closed={closedByDate ? '1' : '0'}
+    >
+      {/* 🔒 마감된 달 안내 — 맨 위에서 한눈에 보이게 (읽기는 그대로) */}
+      {closedByDate ? (
+        <div className={`fee-lock${locked ? '' : ' unlocked'}`} role="status" aria-live="polite">
+          <div className="fee-lock-main">
+            <span className="fee-lock-icon" aria-hidden="true">
+              {locked
+                ? <Lock size={22} strokeWidth={2.7} />
+                : <LockOpen size={22} strokeWidth={2.7} />}
+            </span>
+            <div className="fee-lock-text">
+              {locked ? (
+                <>
+                  <b className="fee-lock-title">{ymLabel} 정산 · 마감된 달입니다</b>
+                  <p className="fee-lock-desc">
+                    {SETTLEMENT_CUTOFF_DAY}일 이후 입금분은 <b>{todayYmLabel} 정산 탭</b>에 입력해 주세요.
+                    지난 달 금액이 바뀌지 않도록 입금 상태·레슨비·회차·합주 횟수·추가 항목을 잠갔습니다.
+                    <span className="fee-lock-readonly">보기만 됩니다</span>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <b className="fee-lock-title">{ymLabel} 정산 · 잠금을 풀었습니다</b>
+                  <p className="fee-lock-desc">
+                    지난 달 금액을 고치면 이번 달 정산에서 빠질 수 있어요. 확인이 끝나면 다시 잠가 주세요.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          {locked ? (
+            <button type="button" className="fee-lock-btn" onClick={() => setUnlockConfirm(true)}>
+              잠금 해제
+            </button>
+          ) : (
+            <button type="button" className="fee-lock-btn relock" onClick={relock}>
+              다시 잠그기
+            </button>
+          )}
+        </div>
+      ) : null}
+
       {/* 요약 카드 */}
       <div className="fee-summary">
         <div className="fee-stat">
@@ -832,7 +1107,10 @@ function FeePageActive({ year, month }) {
           <div className="fee-stat-icon mint">✅</div>
           <div className="fee-stat-label">입금 확인</div>
           <div className="fee-stat-value">{calc.paid.length}<span className="unit">명</span></div>
-          <div className="fee-stat-sub">{won(calc.paidAmt)} · {calc.pct}%</div>
+          <div className="fee-stat-sub">
+            {won(calc.paidAmt)} · {calc.pct}%
+            {calc.extraCount ? <span className="fee-stat-extra">추가 {calc.extraCount}건</span> : null}
+          </div>
           <div className="fee-mini-bar"><i style={{ width: `${calc.pct}%` }} /></div>
         </div>
 
@@ -865,6 +1143,8 @@ function FeePageActive({ year, month }) {
           두 사람 몫을 합하면 언제나 입금 확인 금액과 똑같습니다.
           레슨비 배분은 <b>입금 확인된 금액만</b> 기준으로 나누며, 미확인·면제는 배분에서 빠집니다(입금 확인되면 바로 반영).
           학생 관리비는 입금 여부와 상관없이 <b>등록된 전체 학생 수</b> 기준입니다.
+          한 학생이 이월분·당월분처럼 두 번 입금하면, 그 학생 줄의 <b>「＋ 입금 추가」</b>로 날짜·금액·메모를 건별로 남깁니다.
+          추가 입금은 <b>실입금 합계에 더해져 배분에 들어가고</b>, 학생 수와 관리비는 <b>1명 그대로</b>입니다.
           {data.note ? <> {data.note}</> : null}
         </p>
       </div>
@@ -873,7 +1153,9 @@ function FeePageActive({ year, month }) {
       <div className="fee-card">
         <div className="fee-card-head">
           <h3>👥 학생별 정산 <span className="fee-hint">{visibleStudents.length === data.students.length ? `${data.students.length}명 전원` : `${visibleStudents.length}명 표시`}</span></h3>
-          <span className="fee-legend">배지로 입금 상태 · 단가·회차·합주 횟수는 각 칸에서 +/−</span>
+          <span className="fee-legend">
+            {locked ? '🔒 마감된 달 · 보기만 됩니다 (고치려면 위의 잠금 해제)' : '배지로 입금 상태 · 단가·회차·합주 횟수는 각 칸에서 +/−'}
+          </span>
         </div>
 
         <div className="fee-rate-box">
@@ -915,7 +1197,13 @@ function FeePageActive({ year, month }) {
                 aria-label="학생 검색"
               />
             </label>
-            <button type="button" className="fee-btn primary" onClick={() => setEditing({ mode: 'add', student: null })}>
+            <button
+              type="button"
+              className="fee-btn primary"
+              onClick={() => openStudentModal('add', null)}
+              disabled={locked}
+              title={locked ? '마감된 달이라 학생을 추가할 수 없어요' : '학생 추가'}
+            >
               <Plus size={14} />
               학생 추가
             </button>
@@ -946,8 +1234,12 @@ function FeePageActive({ year, month }) {
                   <td colSpan={11} className="fee-empty">조건에 맞는 학생이 없어요. 필터를 바꾸거나 검색어를 지워 보세요.</td>
                 </tr>
               ) : (
-                visibleStudents.map((s) => (
-                  <tr key={s.id}>
+                visibleStudents.map((s) => {
+                  const extraPays = extraPaymentsOf(s);
+                  const extraAmt = extraAmountOf(s);
+                  return (
+                  <React.Fragment key={s.id}>
+                  <tr>
                     <td className="fee-col-no">{data.students.indexOf(s) + 1}</td>
                     <td className="fee-cell-name"><b>{s.name}</b></td>
                     <td><ScheduleText value={s.schedule} /></td>
@@ -956,7 +1248,7 @@ function FeePageActive({ year, month }) {
                       <span className="fee-form-sub">{s.freq}</span>
                     </td>
                     <td className="fee-col-sess">
-                      <SessionCounter student={s} onChange={(sessions) => updateStudent(s.id, { sessions })} />
+                      <SessionCounter student={s} locked={locked} onChange={(sessions) => updateStudent(s.id, { sessions })} />
                     </td>
                     <td className="fee-col-rate">
                       <label className="fee-rate">
@@ -966,6 +1258,7 @@ function FeePageActive({ year, month }) {
                           value={num(s.rate)}
                           onChange={(e) => updateStudent(s.id, { rate: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 })}
                           onFocus={(e) => e.target.select()}
+                          disabled={locked}
                           aria-label={`${s.name} 레슨비`}
                         />
                         <span>원</span>
@@ -974,43 +1267,96 @@ function FeePageActive({ year, month }) {
                     <td className="fee-col-ens">
                       <EnsembleCounter
                         student={s}
+                        locked={locked}
                         onChange={(count) => updateStudent(s.id, { ensembleCount: count })}
                       />
                     </td>
-                    <td><StatusButton status={s.status} onClick={() => requestStatusChange(s)} /></td>
+                    <td><StatusButton status={s.status} onClick={() => requestStatusChange(s)} locked={locked} /></td>
                     <td className={`fee-cell-date${s.status === 'paid' ? '' : ' none'}`}>
-                      {s.status === 'paid' ? (
-                        <input
-                          type="date"
-                          className="fee-date-input"
-                          value={s.paidDate || ''}
-                          onChange={(e) => updateStudent(s.id, { paidDate: e.target.value })}
-                          aria-label={`${s.name} 입금일`}
-                        />
-                      ) : (
-                        '—'
-                      )}
+                      <div className="fee-date-stack">
+                        {s.status === 'paid' ? (
+                          <input
+                            type="date"
+                            className="fee-date-input"
+                            value={s.paidDate || ''}
+                            onChange={(e) => updateStudent(s.id, { paidDate: e.target.value })}
+                            disabled={locked}
+                            aria-label={`${s.name} 입금일`}
+                          />
+                        ) : (
+                          <span className="fee-date-dash">—</span>
+                        )}
+                        {/* 이월분처럼 따로 들어온 입금을 날짜·금액·메모로 한 건씩 남긴다 */}
+                        <button
+                          type="button"
+                          className={`fee-pay-add${extraPays.length ? ' has' : ''}`}
+                          onClick={() => addExtraPayment(s)}
+                          disabled={locked}
+                          title={locked
+                            ? '마감된 달이라 입금을 추가할 수 없어요'
+                            : '이월분 등 따로 입금한 금액을 날짜와 함께 남깁니다'}
+                        >
+                          <Plus size={11} /> 입금 추가
+                          {extraPays.length ? <b>{extraPays.length}</b> : null}
+                        </button>
+                      </div>
                     </td>
                     <td className="fee-cell-memo" title={s.memo}>{s.memo || '—'}</td>
                     <td className="fee-col-manage">
                       <button
                         type="button"
                         className="fee-icon-btn"
-                        onClick={() => setEditing({ mode: 'edit', student: s })}
-                        title="학생 정보 수정"
+                        onClick={() => openStudentModal('edit', s)}
+                        disabled={locked}
+                        title={locked ? '마감된 달이라 고칠 수 없어요' : '학생 정보 수정'}
                         aria-label={`${s.name} 수정`}
                       >
                         <Edit2 size={14} />
                       </button>
                     </td>
                   </tr>
-                ))
+                  {extraPays.length ? (
+                    <tr className="fee-pay-row">
+                      <td colSpan={11}>
+                        <div className="fee-pay-panel">
+                          <div className="fee-pay-head">
+                            <span className="fee-pay-title">➕ 추가 입금 · <b>{s.name}</b></span>
+                            <span className="fee-pay-sum">
+                              기본 <b>{won(s.rate)}</b>
+                              <i>+</i> 추가 {extraPays.length}건 <b>{won(extraAmt)}</b>
+                              <i>=</i> 실입금 <b className="fee-pay-total">{won(studentPaidTotalOf(s))}</b>
+                            </span>
+                            <button
+                              type="button"
+                              className="fee-btn outline small"
+                              onClick={() => addExtraPayment(s)}
+                              disabled={locked}
+                            >
+                              <Plus size={12} /> 한 건 더
+                            </button>
+                          </div>
+                          <ExtraPaymentRows
+                            student={s}
+                            locked={locked}
+                            onPatch={(id, patch) => patchExtraPayment(s.id, id, patch)}
+                            onRemove={(id) => removeExtraPayment(s.id, id)}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                  </React.Fragment>
+                  );
+                })
               )}
             </tbody>
             <tfoot>
               <tr>
                 <td colSpan={4} className="fee-foot-label">표시 {visibleStudents.length}명 · 합계</td>
-                <td className="fee-col-rate fee-foot-amount">{won(visibleSum)}</td>
+                <td className="fee-col-rate fee-foot-amount">
+                  {won(visibleSum)}
+                  {visibleExtra ? <span className="fee-foot-extra">+ 추가 {won(visibleExtra)}</span> : null}
+                </td>
                 <td className="fee-col-ens fee-foot-amount">{won(visibleEnsemble)}</td>
                 <td colSpan={5} />
               </tr>
@@ -1023,14 +1369,19 @@ function FeePageActive({ year, month }) {
           {visibleStudents.length === 0 ? (
             <p className="fee-empty">조건에 맞는 학생이 없어요.</p>
           ) : (
-            visibleStudents.map((s) => (
+            visibleStudents.map((s) => {
+              const extraPays = extraPaymentsOf(s);
+              const extraAmt = extraAmountOf(s);
+              return (
               <div className="fee-student-card" key={s.id}>
                 <div className="fee-student-top">
                   <b>{s.name}</b>
                   <button
                     type="button"
                     className="fee-icon-btn"
-                    onClick={() => setEditing({ mode: 'edit', student: s })}
+                    onClick={() => openStudentModal('edit', s)}
+                    disabled={locked}
+                    title={locked ? '마감된 달이라 고칠 수 없어요' : '학생 정보 수정'}
                     aria-label={`${s.name} 수정`}
                   >
                     <Edit2 size={13} />
@@ -1043,12 +1394,13 @@ function FeePageActive({ year, month }) {
                 {s.schedule ? <div className="fee-student-times"><ScheduleText value={s.schedule} /></div> : null}
                 <div className="fee-student-sess">
                   <span className="fee-student-sess-label">진행 회차</span>
-                  <SessionCounter student={s} onChange={(sessions) => updateStudent(s.id, { sessions })} />
+                  <SessionCounter student={s} locked={locked} onChange={(sessions) => updateStudent(s.id, { sessions })} />
                 </div>
                 <div className="fee-student-ens">
                   <span className="fee-student-ens-label">🎸 인웅쌤 합주</span>
                   <EnsembleCounter
                     student={s}
+                    locked={locked}
                     onChange={(count) => updateStudent(s.id, { ensembleCount: count })}
                   />
                 </div>
@@ -1060,11 +1412,12 @@ function FeePageActive({ year, month }) {
                       value={num(s.rate)}
                       onChange={(e) => updateStudent(s.id, { rate: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 })}
                       onFocus={(e) => e.target.select()}
+                      disabled={locked}
                       aria-label={`${s.name} 레슨비`}
                     />
                     <span>원</span>
                   </label>
-                  <StatusButton status={s.status} onClick={() => requestStatusChange(s)} />
+                  <StatusButton status={s.status} onClick={() => requestStatusChange(s)} locked={locked} />
                 </div>
                 {s.status === 'paid' ? (
                   <div className="fee-student-date">
@@ -1074,15 +1427,47 @@ function FeePageActive({ year, month }) {
                       className="fee-date-input"
                       value={s.paidDate || ''}
                       onChange={(e) => updateStudent(s.id, { paidDate: e.target.value })}
+                      disabled={locked}
                       aria-label={`${s.name} 입금일`}
                     />
                   </div>
                 ) : null}
+                {/* ➕ 추가 입금 — 이월분 등 따로 들어온 입금 (잠긴 달은 보기만) */}
+                {extraPays.length || !locked ? (
+                  <div className={`fee-pay-block${extraPays.length ? ' has' : ''}`}>
+                    <div className="fee-pay-block-head">
+                      <span className="fee-pay-title">➕ 추가 입금</span>
+                      <span className="fee-pay-block-sum">
+                        {extraPays.length ? `${extraPays.length}건 · ${won(extraAmt)}` : '이월분 등'}
+                      </span>
+                    </div>
+                    <ExtraPaymentRows
+                      student={s}
+                      locked={locked}
+                      onPatch={(id, patch) => patchExtraPayment(s.id, id, patch)}
+                      onRemove={(id) => removeExtraPayment(s.id, id)}
+                    />
+                    {locked ? null : (
+                      <button type="button" className="fee-pay-add-mobile" onClick={() => addExtraPayment(s)}>
+                        <Plus size={13} /> 입금 추가
+                      </button>
+                    )}
+                    {extraPays.length ? (
+                      <p className="fee-pay-foot">
+                        기본 {won(s.rate)} + 추가 {won(extraAmt)} = 실입금 <b>{won(studentPaidTotalOf(s))}</b>
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {s.memo ? <p className="fee-student-memo">{s.memo}</p> : null}
               </div>
-            ))
+              );
+            })
           )}
-          <div className="fee-mobile-total">표시 {visibleStudents.length}명 · 레슨비 합계 <b>{won(visibleSum)}</b> · 합주 <b>{won(visibleEnsemble)}</b></div>
+          <div className="fee-mobile-total">
+            표시 {visibleStudents.length}명 · 레슨비 합계 <b>{won(visibleSum)}</b> · 합주 <b>{won(visibleEnsemble)}</b>
+            {visibleExtra ? <> · 추가 입금 <b>{won(visibleExtra)}</b></> : null}
+          </div>
         </div>
       </div>
 
@@ -1120,6 +1505,9 @@ function FeePageActive({ year, month }) {
               ) : null}
             </span>
             {calc.unpaidAmt ? <span className="fee-flow-note">미확인 {won(calc.unpaidAmt)}은 빼고 계산</span> : null}
+            {calc.extraAll ? (
+              <span className="fee-flow-note extra">추가 입금 {calc.extraCount}건 {won(calc.extraAll)} 포함</span>
+            ) : null}
           </div>
 
           {/* 두 사람 최종 몫 — 이 화면의 결론 */}
@@ -1137,6 +1525,7 @@ function FeePageActive({ year, month }) {
                       const v = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
                       apply((d) => ({ ...d, ratio: v === '' ? 0 : clampRatio(v) }));
                     }}
+                    disabled={locked}
                     aria-label="지애 님 배분 비율"
                   />
                   %
@@ -1219,6 +1608,7 @@ function FeePageActive({ year, month }) {
                   value={data.ensembleNote || ''}
                   onChange={(e) => apply((d) => ({ ...d, ensembleNote: e.target.value }))}
                   placeholder="메모 예: 성인 앙상블 11/14·11/21 3명 + 학생 합주 11/21·11/28 출석"
+                  disabled={locked}
                   aria-label="합주·앙상블 메모"
                 />
 
@@ -1249,6 +1639,7 @@ function FeePageActive({ year, month }) {
                       type="button"
                       className="fee-link-btn"
                       onClick={() => apply((d) => ({ ...d, ensembleFee: 0 }))}
+                      disabled={locked}
                     >
                       저장된 금액 지우기
                     </button>
@@ -1272,6 +1663,7 @@ function FeePageActive({ year, month }) {
                   inputMode="numeric"
                   value={num(data.homeFee.amount)}
                   onChange={(e) => apply((d) => ({ ...d, homeFee: { amount: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
+                  disabled={locked}
                   aria-label="홈페이지 개발·관리비"
                 />
                 <span>원</span>
@@ -1295,6 +1687,7 @@ function FeePageActive({ year, month }) {
                     }
                   }))}
                   title="자동(수강생 수 × 단가)과 직접 입력을 전환합니다"
+                  disabled={locked}
                 >
                   {manageAuto ? '자동' : '직접 입력'}
                 </button>
@@ -1306,6 +1699,7 @@ function FeePageActive({ year, month }) {
                     inputMode="numeric"
                     value={num(data.manageFee.unit)}
                     onChange={(e) => apply((d) => ({ ...d, manageFee: { ...d.manageFee, unit: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
+                    disabled={locked}
                     aria-label="학생 1명당 관리비"
                   />
                   <span>원 × {data.students.length}명</span>
@@ -1317,6 +1711,7 @@ function FeePageActive({ year, month }) {
                     inputMode="numeric"
                     value={num(data.manageFee.amount)}
                     onChange={(e) => apply((d) => ({ ...d, manageFee: { ...d.manageFee, amount: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
+                    disabled={locked}
                     aria-label="학생 관리비 직접 입력"
                   />
                   <span>원</span>
@@ -1340,12 +1735,14 @@ function FeePageActive({ year, month }) {
                       type="text"
                       value={it.label}
                       onChange={(e) => updateItem(it.id, { label: e.target.value })}
+                      disabled={locked}
                       aria-label="항목 이름"
                     />
                     <select
                       className="fee-item-target"
                       value={it.target}
                       onChange={(e) => updateItem(it.id, { target: e.target.value })}
+                      disabled={locked}
                       aria-label="정산 대상"
                       title="지애 님 항목은 인웅쌤 몫에서 차감해 지애 님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
                     >
@@ -1362,6 +1759,7 @@ function FeePageActive({ year, month }) {
                           const abs = Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0;
                           updateItem(it.id, { amount: it.amount < 0 ? -abs : abs });
                         }}
+                        disabled={locked}
                         aria-label="항목 금액"
                       />
                       <span>원</span>
@@ -1370,6 +1768,7 @@ function FeePageActive({ year, month }) {
                       type="button"
                       className={`fee-sign-btn ${it.amount < 0 ? 'minus' : 'plus'}`}
                       onClick={() => updateItem(it.id, { amount: -it.amount })}
+                      disabled={locked}
                       title="+ / - 전환"
                     >
                       {it.amount < 0 ? '차감' : '추가'}
@@ -1378,7 +1777,8 @@ function FeePageActive({ year, month }) {
                       type="button"
                       className="fee-icon-btn danger"
                       onClick={() => deleteItem(it.id)}
-                      title="항목 삭제"
+                      disabled={locked}
+                      title={locked ? '마감된 달이라 항목을 지울 수 없어요' : '항목 삭제'}
                       aria-label={`${it.label} 삭제`}
                     >
                       <Trash2 size={13} />
@@ -1393,15 +1793,17 @@ function FeePageActive({ year, month }) {
               <input
                 className="fee-item-label"
                 type="text"
-                placeholder="예: 인웅쌤 추가 수업비, 기타 정산"
+                placeholder={locked ? '마감된 달 · 새 항목을 넣을 수 없어요' : '예: 인웅쌤 추가 수업비, 기타 정산'}
                 value={newItem.label}
                 onChange={(e) => setNewItem((p) => ({ ...p, label: e.target.value }))}
+                disabled={locked}
                 aria-label="새 항목 이름"
               />
               <select
                 className="fee-item-target"
                 value={newItem.target}
                 onChange={(e) => setNewItem((p) => ({ ...p, target: e.target.value }))}
+                disabled={locked}
                 aria-label="새 항목 대상"
                 title="지애 님 항목은 인웅쌤 몫에서 차감해 지애 님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
               >
@@ -1415,6 +1817,7 @@ function FeePageActive({ year, month }) {
                   placeholder="0"
                   value={newItem.amount ? num(Number(newItem.amount)) : ''}
                   onChange={(e) => setNewItem((p) => ({ ...p, amount: e.target.value.replace(/[^\d]/g, '').slice(0, 9) }))}
+                  disabled={locked}
                   aria-label="새 항목 금액"
                 />
                 <span>원</span>
@@ -1423,12 +1826,13 @@ function FeePageActive({ year, month }) {
                 className="fee-item-sign"
                 value={newItem.sign}
                 onChange={(e) => setNewItem((p) => ({ ...p, sign: e.target.value }))}
+                disabled={locked}
                 aria-label="추가 또는 차감"
               >
                 <option value="-">− 차감</option>
                 <option value="+">+ 추가</option>
               </select>
-              <button type="button" className="fee-btn outline small" onClick={handleAddItem}>
+              <button type="button" className="fee-btn outline small" onClick={handleAddItem} disabled={locked}>
                 <Plus size={13} />
                 추가
               </button>
@@ -1464,6 +1868,14 @@ function FeePageActive({ year, month }) {
           ymLabel={ymLabel}
           onCancel={closeStatusConfirm}
           onConfirm={confirmStatusChange}
+        />
+      ) : null}
+
+      {unlockConfirm ? (
+        <UnlockConfirmModal
+          ymLabel={ymLabel}
+          onCancel={closeUnlockConfirm}
+          onConfirm={confirmUnlock}
         />
       ) : null}
 

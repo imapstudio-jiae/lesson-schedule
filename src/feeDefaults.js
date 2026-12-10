@@ -226,7 +226,8 @@ export function carryFeeDataFrom(prevRaw, ym) {
     },
     ensembleCount: 0,
     status: 'unpaid',
-    paidDate: ''
+    paidDate: '',
+    extraPayments: [] // 추가 입금은 그 달 정산 기간의 기록이라 새 달은 빈 목록에서 시작한다
   }));
 
   const unit = Number(prev.manageFee?.unit) || DEFAULT_MANAGE_UNIT;
@@ -270,7 +271,8 @@ export function normalizeFeeData(raw, ym) {
           ensembleCount: s.ensembleCount == null ? defaultEnsembleCount(ym, name) : clampEnsembleCount(s.ensembleCount),
           ensembleDivisor: divisor === 4 || divisor === 8 ? divisor : null,
           status: s.status === 'paid' || s.status === 'exempt' ? s.status : 'unpaid',
-          paidDate: s.paidDate || ''
+          paidDate: s.paidDate || '',
+          extraPayments: normalizeExtraPayments(s.extraPayments)
         };
       })
     : base.students;
@@ -312,6 +314,71 @@ export function normalizeFeeData(raw, ym) {
 
 export function feeStorageKey(ym) {
   return `fees_${ym}`;
+}
+
+// ── 마감된 달 잠금 ──
+// 정산은 매달 25일 마감 · 26일 지급 기준이다. 마감된 지난 달(그리고 25일이 지난 이번 달)은
+// 기본적으로 잠가 두어, 인웅쌤이 지난 달 입금완료를 잘못 눌러 그 달 정산이 바뀌는 일을 막는다.
+export const SETTLEMENT_CUTOFF_DAY = 25;
+
+// ── 한 학생이 한 정산 기간에 여러 번 입금한 경우 (이월분 + 당월분 등) ──
+//   예: 11월분 160,000원을 11/27에, 12월분 260,000원을 12/20에 입금 → 둘 다 12월 정산 기간(11/26~12/25)에 들어온다.
+//   학생 줄은 그대로 1명이고 기본 레슨비(rate)는 당월분만 두고, 따로 들어온 입금은
+//   student.extraPayments = [{ id, amount, paidDate, memo }] 로 날짜·금액을 각각 남긴다.
+//   → 학생 수(관리비 1명당 10,000원)는 늘지 않고, 실입금 합계·6:4 배분에는 그대로 더해진다.
+//   extraPayments가 없는 예전 데이터는 빈 목록으로 읽혀 지금과 똑같이 동작한다.
+export function extraPaymentsOf(student) {
+  const list = student && Array.isArray(student.extraPayments) ? student.extraPayments : [];
+  return list.filter((p) => p && typeof p === 'object');
+}
+
+export function extraAmountOf(student) {
+  return extraPaymentsOf(student).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+}
+
+// 추가 입금까지 더한, 한 학생의 이번 정산 기간 실입금
+// (기본 레슨비 rate는 그대로 두므로 학생 수·관리비 계산에는 영향이 없다)
+export function studentPaidTotalOf(student) {
+  return (Number(student?.rate) || 0) + extraAmountOf(student);
+}
+
+export function normalizeExtraPayments(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((p) => p && typeof p === 'object')
+    .map((p, i) => ({
+      id: p.id || `pay-${i + 1}`,
+      amount: Number.isFinite(Number(p.amount)) ? Math.max(0, Number(p.amount)) : 0,
+      paidDate: typeof p.paidDate === 'string' ? p.paidDate : '',
+      memo: typeof p.memo === 'string' ? p.memo : ''
+    }));
+}
+
+// 새 추가 입금 한 건 — 날짜는 학생의 기본 입금일(없으면 오늘)로 채워 둔다
+export function makeExtraPayment(patch = {}) {
+  const uid = patch.id || `pay-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  return {
+    id: uid,
+    amount: Math.max(0, Number(patch.amount) || 0),
+    paidDate: typeof patch.paidDate === 'string' && patch.paidDate ? patch.paidDate : todayStamp(),
+    memo: typeof patch.memo === 'string' ? patch.memo : ''
+  };
+}
+
+export function settlementMonthOf(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// ym이 마감된 달인지
+//   ① 지난 달(ym < 이번 달) → 마감
+//   ② 이번 달이면서 오늘이 26일 이후 → 마감 (25일 마감 · 26일 지급)
+//   ③ 이번 달 25일 이하 · 앞으로의 달 → 열림
+// month < / > 비교는 'YYYY-MM' 문자열 그대로 비교해도 순서가 맞다.
+export function isSettlementClosed(ym, date = new Date()) {
+  const cur = settlementMonthOf(date);
+  if (ym < cur) return true;
+  if (ym > cur) return false;
+  return date.getDate() > SETTLEMENT_CUTOFF_DAY;
 }
 
 export function isSpecialStudent(s) {

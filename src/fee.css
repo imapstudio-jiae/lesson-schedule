@@ -619,6 +619,196 @@
 }
 .fee-cutoff-actions .fee-btn { padding: 11px 18px; font-size: 13px; }
 
+/* ── 🔒 마감된 달 잠금 배너 ── */
+.fee-lock {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap;
+  background: #2c2743; border: 1px solid #2c2743; border-left: 7px solid #f0b23c;
+  border-radius: 16px; padding: 14px 16px;
+  box-shadow: 0 16px 30px -22px rgba(35, 28, 66, 0.9);
+  color: #fff;
+}
+.fee-lock-main { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 auto; }
+.fee-lock-icon {
+  flex: 0 0 auto; display: inline-grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 10px; margin-top: 1px;
+  background: #f0b23c; color: #2c2743;
+}
+.fee-lock-text { min-width: 0; }
+.fee-lock-title {
+  display: block; font-size: 15px; font-weight: 900; letter-spacing: -0.02em;
+  color: #fff; line-height: 1.35; word-break: keep-all;
+}
+.fee-lock-desc {
+  margin: 5px 0 0; font-size: 13px; line-height: 1.65; font-weight: 600;
+  color: #f1eef9; word-break: keep-all;
+}
+.fee-lock-desc b { color: #ffd87a; font-weight: 900; }
+.fee-lock-readonly {
+  display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18); font-size: 11px; font-weight: 900; color: #fff;
+  white-space: nowrap; vertical-align: 1px;
+}
+.fee-lock-btn {
+  flex: 0 0 auto; font-family: inherit; font-size: 12.5px; font-weight: 900;
+  padding: 10px 15px; border-radius: 10px; cursor: pointer;
+  border: 1.5px solid rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.1); color: #fff;
+  white-space: nowrap;
+}
+.fee-lock-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.fee-lock-btn.relock { background: #f0b23c; border-color: #f0b23c; color: #2c2743; }
+.fee-lock-btn.relock:hover { filter: brightness(1.05); }
+
+/* 잠금을 손으로 풀어 둔 상태 */
+.fee-lock.unlocked {
+  background: #fff6e6; border-color: #f2cd8e; border-left-color: #e8892b;
+  box-shadow: 0 14px 26px -22px rgba(180, 110, 20, 0.9);
+}
+.fee-lock.unlocked .fee-lock-icon { background: #e8892b; color: #fff; }
+.fee-lock.unlocked .fee-lock-title { color: #7a4811; }
+.fee-lock.unlocked .fee-lock-desc { color: #6b5535; }
+
+/* 잠긴 달: 숫자·상태는 또렷하게 그대로, 누를 수 있는 것처럼만 보이지 않게 */
+.fee-page.is-locked .fee-table tbody tr:hover { background: transparent; }
+.fee-page.is-locked .fee-status:disabled {
+  cursor: default; filter: none; transform: none; opacity: 1;
+}
+.fee-status-lock { margin-left: 1px; font-size: 10px; opacity: 0.75; }
+.fee-page.is-locked .fee-btn:disabled,
+.fee-page .fee-btn:disabled {
+  background: #f1effa; color: #8f89a6; border: 1px solid #e5e1f2; box-shadow: none; cursor: default;
+}
+.fee-page.is-locked .fee-icon-btn:disabled { opacity: 0.45; cursor: default; background: #fff; border-color: var(--fee-line); }
+.fee-page.is-locked .fee-rate input:disabled,
+.fee-page.is-locked .fee-money-input input:disabled,
+.fee-page.is-locked .fee-ratio-input:disabled,
+.fee-page.is-locked .fee-item-label:disabled,
+.fee-page.is-locked .fee-item-target:disabled,
+.fee-page.is-locked .fee-item-sign:disabled,
+.fee-page.is-locked .fee-ens-note:disabled {
+  opacity: 1; cursor: default; background: #f7f6fc;
+  border-color: #eceaf4; color: var(--fee-ink); -webkit-text-fill-color: var(--fee-ink);
+}
+.fee-page.is-locked .fee-date-input:disabled {
+  opacity: 1; cursor: default; background: #f7f6fc; border-color: #eceaf4;
+  color: var(--fee-ink2); -webkit-text-fill-color: var(--fee-ink2);
+}
+.fee-page.is-locked .fee-sess-btn:disabled { opacity: 0.32; }
+.fee-page.is-locked .fee-sign-btn:disabled { opacity: 0.5; cursor: default; }
+.fee-page.is-locked .fee-mode-toggle:disabled { cursor: default; }
+.fee-page.is-locked .fee-link-btn:disabled { color: #b4afc6; text-decoration: none; cursor: default; }
+.fee-sess-idle.is-readonly {
+  border-style: solid; color: #a9a3bd; background: #f7f6fc; cursor: default;
+}
+.fee-ens-cell.is-locked .fee-ens-amount { color: var(--fee-ink); }
+
+/* ── ➕ 추가 입금 (이월분·당월분을 건별로 남긴다) ──
+   한 학생 줄 안에서만 쓰는 이름이라 기존 「추가 정산」(.fee-extra-*)과 겹치지 않게 fee-pay- 로 둔다. */
+.fee-date-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.fee-date-dash { color: #c9c4d6; }
+.fee-pay-add {
+  display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 8px;
+  border: 1px dashed #d8d0f2; background: #fff; color: var(--fee-lav-ink);
+  font-size: 10.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+.fee-pay-add:hover:not(:disabled) { background: var(--fee-lav-soft); border-color: var(--fee-lav-line); }
+.fee-pay-add.has { border-style: solid; background: #f5f2ff; border-color: var(--fee-lav-line); }
+.fee-pay-add b {
+  display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 4px;
+  border-radius: 999px; background: var(--fee-lav); color: #fff; font-size: 9.5px; font-weight: 900;
+}
+
+/* 표 안의 추가 입금 줄 — 학생 줄 바로 아래에 붙는다 */
+.fee-pay-row > td { padding: 0 10px 11px; background: #fbfaff; border-bottom: 1px solid #f4f2fa; }
+.fee-pay-row:hover > td { background: #fbfaff; }
+.fee-pay-panel {
+  border: 1px solid #e6dffa; border-left: 5px solid var(--fee-lav); border-radius: 12px;
+  background: #fff; padding: 9px 11px 10px;
+}
+.fee-pay-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding-bottom: 8px; }
+.fee-pay-title { font-size: 12px; font-weight: 900; color: var(--fee-lav-ink); letter-spacing: -0.01em; }
+.fee-pay-title b { color: var(--fee-ink); font-size: 12.5px; }
+.fee-pay-sum { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 11.5px; font-weight: 700; color: #6d6786; }
+.fee-pay-sum b { font-size: 12.5px; font-weight: 900; color: var(--fee-ink); font-variant-numeric: tabular-nums; }
+.fee-pay-sum i { font-style: normal; color: #b4afc6; font-weight: 800; }
+.fee-pay-sum .fee-pay-total { color: var(--fee-mint-ink); }
+/* 표가 넓어 오른쪽이 잘리는 화면이 많으니, 추가 버튼은 오른쪽 끝으로 밀지 않고 요약 바로 옆에 둔다 */
+.fee-pay-head .fee-btn { margin-left: 2px; }
+
+.fee-pay-list { display: flex; flex-direction: column; gap: 6px; }
+.fee-pay-item {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  padding: 6px 8px; border-radius: 10px; border: 1px solid #efecf8; background: #faf9fe;
+}
+.fee-pay-item.confirming { border-color: #ffd9cb; background: #fff7f3; }
+.fee-pay-idx {
+  flex: 0 0 auto; font-size: 10px; font-weight: 900; color: var(--fee-lav-ink);
+  background: var(--fee-lav-soft); border-radius: 999px; padding: 2px 7px; white-space: nowrap;
+}
+.fee-pay-date {
+  width: 132px; padding: 6px 7px; font-size: 12px; border-radius: 8px;
+  border: 1px solid var(--fee-line); background: #fff; color: var(--fee-ink);
+  font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.fee-pay-date:focus { outline: none; border-color: var(--fee-lav-line); box-shadow: 0 0 0 3px rgba(114, 87, 236, 0.12); }
+.fee-pay-amount input { width: 92px; font-size: 12.5px; }
+.fee-pay-memo {
+  flex: 0 1 260px; min-width: 120px; padding: 6px 9px; font-size: 12px; border-radius: 8px;
+  border: 1px solid var(--fee-line); background: #fff; color: var(--fee-ink); font-weight: 700;
+}
+.fee-pay-memo::placeholder { color: #b4afc6; font-weight: 600; }
+.fee-pay-memo:focus { outline: none; border-color: var(--fee-lav-line); box-shadow: 0 0 0 3px rgba(114, 87, 236, 0.12); }
+.fee-pay-item .fee-icon-btn { color: #8b7a8f; border-color: #e7dde2; }
+.fee-pay-item .fee-icon-btn:hover:not(:disabled) { background: #fff5f2; border-color: #ffd9cb; color: var(--fee-coral-ink); }
+.fee-page.is-locked .fee-pay-item .fee-icon-btn:disabled { color: #c0b9cd; }
+.fee-pay-confirm { display: inline-flex; align-items: center; gap: 5px; }
+.fee-pay-confirm-yes,
+.fee-pay-confirm-no {
+  font-size: 11px; font-weight: 900; padding: 6px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+}
+.fee-pay-confirm-yes { border: 1px solid #ffd0be; background: #ef6a45; color: #fff; }
+.fee-pay-confirm-yes:hover { filter: brightness(1.05); }
+.fee-pay-confirm-no { border: 1px solid var(--fee-line); background: #fff; color: var(--fee-ink2); }
+.fee-pay-confirm-no:hover { background: #f7f6fc; }
+
+/* 잠긴 달: 숫자는 또렷하게 그대로, 누를 수 있는 것처럼만 보이지 않게 */
+.fee-page.is-locked .fee-pay-add:disabled { color: #a9a3bd; border-color: #eceaf4; background: #f7f6fc; cursor: default; }
+.fee-page.is-locked .fee-pay-add:disabled b { background: #cfcadd; }
+.fee-page.is-locked .fee-pay-date:disabled,
+.fee-page.is-locked .fee-pay-memo:disabled,
+.fee-page.is-locked .fee-pay-amount input:disabled {
+  opacity: 1; cursor: default; background: #f7f6fc; border-color: #eceaf4;
+  color: var(--fee-ink); -webkit-text-fill-color: var(--fee-ink);
+}
+
+/* 요약 카드·하단 요약의 「추가 N건」 표시 */
+.fee-stat-extra {
+  display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 999px;
+  background: var(--fee-lav-soft); color: var(--fee-lav-ink); font-size: 10px; font-weight: 900;
+  vertical-align: 1px; white-space: nowrap;
+}
+.fee-flow-note.extra { color: var(--fee-lav-ink); font-weight: 800; }
+.fee-foot-extra { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 800; color: var(--fee-lav-ink); }
+
+/* 모바일 카드의 추가 입금 칸 */
+.fee-pay-block {
+  margin-top: 9px; padding: 9px 10px 10px; border-radius: 12px;
+  border: 1px dashed #ddd5f6; background: #fbfaff;
+}
+.fee-pay-block.has { border-style: solid; border-color: #e6dffa; background: #fff; }
+.fee-pay-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fee-pay-block-sum { font-size: 11px; font-weight: 800; color: #6d6786; font-variant-numeric: tabular-nums; }
+.fee-pay-block.has .fee-pay-block-sum { color: var(--fee-lav-ink); }
+.fee-pay-block .fee-pay-list { margin-top: 7px; }
+.fee-pay-add-mobile {
+  display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%;
+  margin-top: 8px; padding: 11px 12px; border-radius: 10px;
+  border: 1px dashed #d8d0f2; background: #fff; color: var(--fee-lav-ink);
+  font-size: 12.5px; font-weight: 900; cursor: pointer;
+}
+.fee-pay-add-mobile:active { background: var(--fee-lav-soft); }
+.fee-pay-foot { margin: 7px 0 0; font-size: 11px; font-weight: 700; color: var(--fee-muted); }
+.fee-pay-foot b { color: var(--fee-mint-ink); font-weight: 900; font-variant-numeric: tabular-nums; }
+
 /* ── 반응형 ── */
 @media (max-width: 1100px) {
   .fee-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -698,4 +888,24 @@
   .fee-cutoff-list { padding: 12px 14px 12px 26px; font-size: 12px; }
   .fee-cutoff-actions { margin-top: 16px; }
   .fee-cutoff-actions .fee-btn { width: 100%; justify-content: center; }
+  .fee-lock { flex-direction: column; align-items: stretch; gap: 10px; padding: 13px 14px; border-left-width: 6px; }
+  .fee-lock-title { font-size: 14.5px; }
+  .fee-lock-desc { font-size: 12.5px; line-height: 1.6; }
+  .fee-lock-btn { width: 100%; text-align: center; padding: 12px 14px; font-size: 13.5px; }
+
+  /* ➕ 추가 입금 — 휴대폰에서는 한 건을 두 줄로 넓게 */
+  .fee-pay-add { padding: 7px 10px; font-size: 11.5px; min-height: 30px; }
+  .fee-pay-item {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center;
+    padding: 8px 9px;
+  }
+  .fee-pay-idx { grid-column: 1; grid-row: 1; justify-self: start; }
+  .fee-pay-item > .fee-icon-btn { grid-column: 2; grid-row: 1; justify-self: end; width: 30px; height: 30px; }
+  .fee-pay-date { grid-column: 1; grid-row: 2; width: 100%; min-height: 36px; padding: 7px 8px; font-size: 12.5px; }
+  .fee-pay-amount { grid-column: 2; grid-row: 2; justify-self: end; }
+  .fee-pay-amount input { width: 104px; min-height: 36px; font-size: 13px; }
+  .fee-pay-memo { grid-column: 1 / -1; grid-row: 3; width: 100%; min-height: 36px; font-size: 12.5px; }
+  .fee-pay-confirm { grid-column: 1 / -1; grid-row: 1; justify-self: end; }
+  .fee-pay-confirm-yes,
+  .fee-pay-confirm-no { padding: 8px 12px; font-size: 12px; }
 }
