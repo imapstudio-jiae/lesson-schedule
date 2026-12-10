@@ -120,6 +120,16 @@ input:focus, textarea:focus, select:focus {
   gap: 22px;
 }
 
+/* 휴대폰: 바깥 여백을 한 곳에서만 정해 헤더·운영 안내사항·시간표·
+   메모 카드·다른 탭 카드가 모두 같은 좌우 끝선을 쓰게 한다.
+   (390px 기준 358px — 예전에 시간표만 -12px로 넓혀 쓰던 폭과 같은 값) */
+@media (max-width: 640px) {
+  .app-container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
 /* ===== 상단 네비게이션 & 헤더 ===== */
 .header-wrapper {
   background: rgba(255, 255, 255, 0.88);
@@ -2029,10 +2039,8 @@ input:focus, textarea:focus, select:focus {
     font-size: 0.88rem;
   }
 
-  /* 카드 바깥 여백을 조금만 활용해 표 폭을 더 확보 */
+  /* 다른 카드와 같은 좌우 끝선을 쓰되 모서리만 살짝 줄인다 */
   .timetable-section {
-    margin-left: -12px;
-    margin-right: -12px;
     border-radius: 14px;
   }
 
@@ -2208,6 +2216,20 @@ input:focus, textarea:focus, select:focus {
   .header-wrapper {
     padding: 14px 12px;
     gap: 12px;
+  }
+
+  /* 상단 액션: 클라우드 상태 배지는 윗줄, 인쇄·잠금 버튼은 아랫줄에 나란히.
+     폭이 조금만 넓어지면 '잠금'만 다음 줄에 홀로 남는 것을 막는다. */
+  .header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 10px;
+    justify-content: start;
+  }
+
+  .header-actions .sync-badge {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 
   .month-nav-bar {
