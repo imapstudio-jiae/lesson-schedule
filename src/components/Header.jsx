@@ -206,7 +206,7 @@ export default function Header({
         </div>
       </div>
 
-      {/* 상단 탭 전환: 📅 시간표 ↔ 💰 레슨비 정산 ↔ 🎤 공연 기획 ↔ 📬 홈페이지 문의 ↔ 👤 학생 */}
+      {/* 상단 탭 전환: 📅 시간표 ↔ 👤 학생 ↔ 🎤 공연 기획 ↔ 📬 홈페이지 문의 ↔ 💰 레슨비 정산 */}
       <div className="app-tab-bar">
         <div className="app-tab-track" role="tablist" aria-label="페이지 전환">
           <button
@@ -221,12 +221,11 @@ export default function Header({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'fees'}
-            className={`app-tab${activeTab === 'fees' ? ' active' : ''}`}
-            onClick={() => onChangeTab && onChangeTab('fees')}
+            aria-selected={activeTab === 'students'}
+            className={`app-tab${activeTab === 'students' ? ' active' : ''}`}
+            onClick={() => onChangeTab && onChangeTab('students')}
           >
-            <span className="app-tab-emoji">💰</span> <span className="app-tab-label-full">레슨비 정산</span>
-            <span className="app-tab-label-short">정산</span>
+            <span className="app-tab-emoji">👤</span> 학생
           </button>
           <button
             type="button"
@@ -257,11 +256,12 @@ export default function Header({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'students'}
-            className={`app-tab${activeTab === 'students' ? ' active' : ''}`}
-            onClick={() => onChangeTab && onChangeTab('students')}
+            aria-selected={activeTab === 'fees'}
+            className={`app-tab${activeTab === 'fees' ? ' active' : ''}`}
+            onClick={() => onChangeTab && onChangeTab('fees')}
           >
-            <span className="app-tab-emoji">👤</span> 학생
+            <span className="app-tab-emoji">💰</span> <span className="app-tab-label-full">레슨비 정산</span>
+            <span className="app-tab-label-short">정산</span>
           </button>
         </div>
         <span className="app-tab-note">
@@ -273,7 +273,7 @@ export default function Header({
                 ? '홈페이지 상담 신청이 들어오면 새로고침 없이 바로 떠요'
                 : activeTab === 'students'
                   ? '학생 연락처·수업 정보를 한 장에 모았어요 · 눌러서 바로 전화·번호 복사'
-                  : '레슨 일정과 메모는 그대로, 정산·공연·문의·학생은 오른쪽 탭에서'}
+                  : '레슨 일정과 메모는 그대로, 학생·공연·문의·정산은 오른쪽 탭에서'}
         </span>
       </div>
 

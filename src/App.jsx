@@ -84,7 +84,7 @@ export default function App({ onLock }) {
   const [currentYear, setCurrentYear] = useState(initialDate.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(initialDate.getMonth() + 1);
 
-  // 상단 페이지 탭: 'schedule' (📅 시간표) | 'fees' (💰 레슨비 정산) | 'concert' (🎤 공연 기획) | 'inquiries' (📬 홈페이지 문의) | 'students' (👤 학생)
+  // 상단 페이지 탭: 'schedule' (📅 시간표) | 'students' (👤 학생) | 'concert' (🎤 공연 기획) | 'inquiries' (📬 홈페이지 문의) | 'fees' (💰 레슨비 정산)
   const [activeTab, setActiveTab] = useState('schedule');
 
   // 스튜디오 기본 정보
