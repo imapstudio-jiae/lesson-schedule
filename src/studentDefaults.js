@@ -62,7 +62,7 @@ function makeDefaultList() {
       parentPhone: '',
       parentLabel: '모',
       memo: '교재4권(바람의 시, 시바의 여왕, 네버엔딩 스토리, 황혼) · 토 15:10 성인 앙상블 포함',
-      registeredAt: ''
+      registeredAt: '2024-05-16'
     },
     {
       id: 'student-2',
@@ -80,7 +80,7 @@ function makeDefaultList() {
       parentPhone: '010-3280-9392',
       parentLabel: '부',
       memo: '교재2권 스모크 온더 워터 · 토 13:00 학생 합주 포함',
-      registeredAt: ''
+      registeredAt: '2025-07-01'
     },
     {
       id: 'student-3',
@@ -98,7 +98,7 @@ function makeDefaultList() {
       parentPhone: '010-5353-0206',
       parentLabel: '모',
       memo: '교재2권 · 토 13:00 학생 합주 포함',
-      registeredAt: ''
+      registeredAt: '2025-08-27'
     },
     {
       id: 'student-4',
@@ -116,7 +116,7 @@ function makeDefaultList() {
       parentPhone: '010-9699-0716',
       parentLabel: '모',
       memo: '교회 반주곡 위주 · 유튜브 악보 병행',
-      registeredAt: ''
+      registeredAt: '2026-02-25'
     },
     {
       id: 'student-5',
@@ -134,7 +134,7 @@ function makeDefaultList() {
       parentPhone: '',
       parentLabel: '모',
       memo: '교재1권 찬송가 반주',
-      registeredAt: ''
+      registeredAt: '2026-05-06'
     },
     {
       id: 'student-6',
@@ -152,7 +152,7 @@ function makeDefaultList() {
       parentPhone: '',
       parentLabel: '모',
       memo: '곽진언 「일종의 고백」 · 성인 앙상블 포함 · 4회권 차감',
-      registeredAt: ''
+      registeredAt: '2024-10-17'
     },
     {
       id: 'student-7',
@@ -170,7 +170,7 @@ function makeDefaultList() {
       parentPhone: '010-4152-4063',
       parentLabel: '모',
       memo: '링링 / 검정치마 · 솔로 공연 예정곡 · 학생 합주 포함',
-      registeredAt: ''
+      registeredAt: '2024-02-01'
     },
     {
       id: 'student-8',
@@ -188,7 +188,7 @@ function makeDefaultList() {
       parentPhone: '010-2227-7875',
       parentLabel: '부',
       memo: '합주곡 연습 위주 · 교재 병행 · 학생 합주 포함',
-      registeredAt: ''
+      registeredAt: '2025-11-28'
     },
     {
       id: 'student-9',
@@ -206,7 +206,7 @@ function makeDefaultList() {
       parentPhone: '010-3323-5719',
       parentLabel: '모',
       memo: '개인 희망곡 · 토 13:00 학생 합주 포함',
-      registeredAt: ''
+      registeredAt: '2025-01-11'
     },
     {
       id: 'student-10',
@@ -224,7 +224,7 @@ function makeDefaultList() {
       parentPhone: '',
       parentLabel: '모',
       memo: '반주 「사랑밖에 난 몰라」 · 교재는 6월부터 휴지 중 · 성인 앙상블 포함',
-      registeredAt: ''
+      registeredAt: '2022-08-09'
     },
     {
       id: 'student-11',
@@ -242,7 +242,7 @@ function makeDefaultList() {
       parentPhone: '',
       parentLabel: '모',
       memo: '11월 결석분 보강 예정',
-      registeredAt: ''
+      registeredAt: '2026-08-22'
     },
     {
       id: 'student-12',
@@ -260,7 +260,7 @@ function makeDefaultList() {
       parentPhone: '010-3967-2464',
       parentLabel: '모',
       memo: '엄지손가락 부상으로 휴원 · 손가락 회복 후 복귀 예정',
-      registeredAt: ''
+      registeredAt: '2026-01-08'
     },
     {
       id: 'student-13',
@@ -278,7 +278,7 @@ function makeDefaultList() {
       parentPhone: '010-3003-3237',
       parentLabel: '모',
       memo: '학생 합주 포함 · 1시간 정규 160,000원',
-      registeredAt: ''
+      registeredAt: '2025-11-06'
     },
     {
       id: 'student-14',
@@ -296,7 +296,7 @@ function makeDefaultList() {
       parentPhone: '010-2274-8408',
       parentLabel: '모',
       memo: '1만 원 할인(1시간 정규 160,000원 기준) · 토 13:00 합주 멤버',
-      registeredAt: ''
+      registeredAt: '2022-12-15'
     }
   ];
 }
@@ -378,6 +378,50 @@ export function formatDateLabel(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
   if (!m) return '';
   return `${m[1]}.${m[2]}.${m[3]}`;
+}
+
+// ── 첫 레슨 경력 표시 ──
+// registeredAt(YYYY-MM-DD)부터 오늘(KST)까지 지난 개월 수로 '○년 ○개월 차'를 만든다.
+// 달이 바뀌면 화면을 열 때마다 자동으로 한 달씩 올라간다.
+export const TENURE_UPCOMING = '첫 수업 예정';
+
+// 오늘 날짜를 KST 기준 연·월·일로 본다 (해외에서 열어도 한국 날짜로 계산)
+function kstYmd(date) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(date);
+    const get = (type) => Number((parts.find((p) => p.type === type) || {}).value) || 0;
+    return { y: get('year'), m: get('month'), d: get('day') };
+  } catch (e) {
+    return { y: date.getFullYear(), m: date.getMonth() + 1, d: date.getDate() };
+  }
+}
+
+// '2022-08-09' + 오늘 → '4년 5개월 차' / '6개월 차' / '첫 수업 예정'
+export function formatLessonTenure(registeredAt, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(registeredAt || ''));
+  if (!m) return '';
+  const startY = Number(m[1]);
+  const startM = Number(m[2]);
+  const startD = Number(m[3]);
+
+  const today = kstYmd(now);
+
+  // 시작일이 오늘보다 미래면 '첫 수업 예정' (오늘이 첫 수업이면 1개월 차부터)
+  const startNum = startY * 10000 + startM * 100 + startD;
+  const todayNum = today.y * 10000 + today.m * 100 + today.d;
+  if (todayNum < startNum) return TENURE_UPCOMING;
+
+  const elapsed =
+    (today.y - startY) * 12 + (today.m - startM) - (today.d < startD ? 1 : 0);
+  const nthMonth = Math.max(0, elapsed) + 1;
+
+  if (nthMonth < 12) return `${nthMonth}개월 차`;
+
+  const years = Math.floor(nthMonth / 12);
+  const months = nthMonth % 12;
+  return months === 0 ? `${years}년 차` : `${years}년 ${months}개월 차`;
 }
 
 function digitsOnly(value) {

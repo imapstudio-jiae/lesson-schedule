@@ -332,6 +332,42 @@
 
 .stu-muted { color: #7c7690; font-weight: 600; }
 
+/* ── 첫 레슨 경력 (○년 ○개월 차) ── */
+.stu-fact dd.stu-since {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stu-since-date {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--stu-ink);
+  letter-spacing: 0.01em;
+}
+
+.stu-tenure {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: #35228f;
+  background: #ebe5ff;
+  border: 1px solid #c2b3f6;
+}
+
+.stu-tenure.upcoming {
+  color: #7a3d00;
+  background: #fff3dc;
+  border-color: #edc384;
+}
+
 /* ── 연락처 ── */
 .stu-contacts {
   display: flex;
@@ -514,6 +550,40 @@
 
 .stu-field textarea { resize: vertical; min-height: 70px; }
 
+/* 첫 레슨 시작일 — 날짜 칸 + 바로 옆에 계산된 경력 */
+.stu-date-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.stu-date-row input[type='date'] {
+  width: auto;
+  min-width: 174px;
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.stu-date-hint {
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.4;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #35228f;
+  background: #f1ecff;
+  border: 1px solid #d9ceff;
+  word-break: keep-all;
+}
+
+.stu-date-hint.upcoming {
+  color: #7a3d00;
+  background: #fff3dc;
+  border-color: #edc384;
+}
+
 .stu-field input:focus,
 .stu-field select:focus,
 .stu-field textarea:focus {
@@ -665,6 +735,8 @@
   .stu-name { font-size: 17.5px; }
   .stu-fact dd { font-size: 13.5px; }
   .stu-fact dd.stu-fee { font-size: 15.5px; }
+  .stu-since-date { font-size: 13.5px; }
+  .stu-tenure { font-size: 12px; padding: 2px 7px; }
   .stu-phone { font-size: 14px; }
   .stu-memo { font-size: 12.5px; }
   .stu-form-grid { grid-template-columns: 1fr; }

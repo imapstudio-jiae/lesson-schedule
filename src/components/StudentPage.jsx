@@ -17,6 +17,8 @@ import {
   studentStatusMeta,
   formatWon,
   formatDateLabel,
+  formatLessonTenure,
+  TENURE_UPCOMING,
   formFromLessonType,
   todayStamp
 } from '../studentDefaults';
@@ -188,6 +190,25 @@ function StudentFormModal({ mode, initial, onClose, onSave, onDelete }) {
           </label>
 
           <label className="stu-field stu-field-wide">
+            <span>첫 레슨 시작일</span>
+            <div className="stu-date-row">
+              <input
+                type="date"
+                value={form.registeredAt || ''}
+                onChange={(e) => set('registeredAt', e.target.value)}
+                aria-label="첫 레슨 시작일"
+              />
+              <em
+                className={`stu-date-hint${form.registeredAt && formatLessonTenure(form.registeredAt) === TENURE_UPCOMING ? ' upcoming' : ''}`}
+              >
+                {form.registeredAt
+                  ? formatLessonTenure(form.registeredAt) || '날짜를 확인해 주세요'
+                  : '비워 두면 저장할 때 오늘 날짜로 기록해요'}
+              </em>
+            </div>
+          </label>
+
+          <label className="stu-field stu-field-wide">
             <span>정규 시간 메모 (비워 두면 요일·시간으로 채워요)</span>
             <input
               type="text"
@@ -328,7 +349,7 @@ export default function StudentPage({
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return students.filter((s) => {
+    const list = students.filter((s) => {
       if (filter !== 'all' && s.status !== filter) return false;
       if (!q) return true;
       const hay = [s.name, s.phone, s.parentPhone, s.memo, s.subject, s.schedule, s.freq, s.form]
@@ -336,6 +357,17 @@ export default function StudentPage({
         .join(' ')
         .toLowerCase();
       return hay.includes(q);
+    });
+    // 첫 레슨이 오래된 학생부터 — 미기록은 맨 뒤, 같은 날짜면 이름 가나다순
+    return list.slice().sort((a, b) => {
+      const da = String(a.registeredAt || '');
+      const db = String(b.registeredAt || '');
+      if (da !== db) {
+        if (!da) return 1;
+        if (!db) return -1;
+        return da < db ? -1 : 1;
+      }
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
     });
   }, [students, filter, query]);
 
@@ -461,8 +493,23 @@ export default function StudentPage({
                       <dd className="stu-fee">{formatWon(s.fee)}</dd>
                     </div>
                     <div className="stu-fact">
-                      <dt>등록일</dt>
-                      <dd>{s.registeredAt ? formatDateLabel(s.registeredAt) : <span className="stu-muted">미기록</span>}</dd>
+                      <dt>첫 레슨</dt>
+                      <dd className="stu-since">
+                        {s.registeredAt ? (
+                          <>
+                            <span className="stu-since-date">{formatDateLabel(s.registeredAt)}</span>
+                            {formatLessonTenure(s.registeredAt) ? (
+                              <span
+                                className={`stu-tenure${formatLessonTenure(s.registeredAt) === TENURE_UPCOMING ? ' upcoming' : ''}`}
+                              >
+                                {formatLessonTenure(s.registeredAt)}
+                              </span>
+                            ) : null}
+                          </>
+                        ) : (
+                          <span className="stu-muted">미기록</span>
+                        )}
+                      </dd>
                     </div>
                   </dl>
 
