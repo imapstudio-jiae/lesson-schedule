@@ -1128,25 +1128,30 @@ function FeePageActive({ year, month }) {
           <div className="fee-stat-sub">실입금 {num(calc.lessonBase)} · 합주 {num(calc.ensembleAmt)} 분리</div>
         </div>
       </div>
-      {/* 안내 띠 */}
+      {/* 안내 띠 — 서로 아는 설명은 덜고, 계산 규칙만 세 줄로 */}
       <div className="fee-notice">
         <div className="fee-notice-title">💰 실제 단가 반영 · {Number(month)}월 안내</div>
-        <p>
-          <b>1시간 주 1회 160,000원</b> · <b>40분 주 2회 210,000원</b> · <b>1시간 주 2회 260,000원</b> 기준입니다.
-          한수연 <b>150,000원</b>(1만 원 할인)처럼 학생별 단가는 표에서 바로 고칠 수 있어요.
-          인웅쌤이 진행한 <b>합주·앙상블</b>은 학생 줄의 <b>「인웅쌤 합주」 횟수</b>로 넣으면
-          <b>회당 단가(월 레슨비 ÷ 4·8) × 횟수</b>로 자동 계산되어 입금 확인 금액에서 먼저 떼어지고,
-          그 금액은 <b>지애 20% · 인웅쌤 80%</b>로 나뉩니다.
-          나머지 기본 레슨비는 <b>지애 {calc.ratio}% · 인웅쌤 {100 - calc.ratio}%</b>로 나눕니다.
-          홈페이지 개발·관리비와 학생 관리비 같은 추가 정산은
-          <b> 인웅쌤이 가져갈 몫에서 차감</b>해 지애 님 몫에 더합니다. 없는 돈을 더하는 게 아니라 두 사람 몫 사이에서 옮기는 것이라,
-          두 사람 몫을 합하면 언제나 입금 확인 금액과 똑같습니다.
-          레슨비 배분은 <b>입금 확인된 금액만</b> 기준으로 나누며, 미확인·면제는 배분에서 빠집니다(입금 확인되면 바로 반영).
-          학생 관리비는 입금 여부와 상관없이 <b>등록된 전체 학생 수</b> 기준입니다.
-          한 학생이 이월분·당월분처럼 두 번 입금하면, 그 학생 줄의 <b>「＋ 입금 추가」</b>로 날짜·금액·메모를 건별로 남깁니다.
-          추가 입금은 <b>실입금 합계에 더해져 배분에 들어가고</b>, 학생 수와 관리비는 <b>1명 그대로</b>입니다.
-          {data.note ? <> {data.note}</> : null}
-        </p>
+        <div className="fee-notice-rows">
+          <div className="fee-nt-row">
+            <span className="fee-nt-label">배분</span>
+            <span className="fee-nt-body">
+              입금 확인 금액만 · 기본 <b>지애 {calc.ratio}% / 인웅쌤 {100 - calc.ratio}%</b>
+            </span>
+          </div>
+          <div className="fee-nt-row">
+            <span className="fee-nt-label">합주</span>
+            <span className="fee-nt-body">
+              <b>1회당 단가 × 인원당 횟수</b> <span className="fee-nt-keep">(지애 20% / 인웅쌤 80%)</span>
+            </span>
+          </div>
+          <div className="fee-nt-row">
+            <span className="fee-nt-label">실무 운영비</span>
+            <span className="fee-nt-body">
+              학생 관리비 <b>인당 10,000원</b> · <span className="fee-nt-keep">홈페이지 개발·유지비</span> <b>100,000원 고정</b>
+            </span>
+          </div>
+        </div>
+        {data.note ? <div className="fee-notice-note">{data.note}</div> : null}
       </div>
 
       {/* 학생별 정산 */}

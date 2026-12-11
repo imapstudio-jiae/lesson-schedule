@@ -80,12 +80,39 @@
 .fee-notice {
   background: linear-gradient(180deg, #fffaf6, #fff6f0);
   border: 1px solid #ffe3d5; border-left: 4px solid #f7916d;
-  border-radius: 16px; padding: 13px 16px 14px;
+  border-radius: 16px; padding: 12px 15px 13px;
   box-shadow: 0 12px 26px -24px rgba(200, 90, 50, 0.8);
 }
-.fee-notice-title { font-size: 12.5px; font-weight: 800; color: #d1603c; display: flex; align-items: center; gap: 6px; }
-.fee-notice p { margin: 6px 0 0; font-size: 12px; color: #7d6459; line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; }
-.fee-notice b { color: #c8552f; }
+.fee-notice-title {
+  font-size: 13px; font-weight: 800; color: #b8532f;
+  display: flex; align-items: center; gap: 6px; letter-spacing: -0.01em;
+}
+/* 계산 규칙 세 줄 — 라벨은 글자에 맞춘 알약, 설명은 한 덩어리로 */
+.fee-notice-rows { display: flex; flex-direction: column; gap: 7px; margin-top: 9px; }
+.fee-nt-row {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start; gap: 3px 10px;
+}
+.fee-nt-label {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 20px; min-width: 74px; padding: 0 8px; border-radius: 6px;
+  background: #ffe6d9; color: #9a4522;
+  font-size: 11px; font-weight: 900; letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.fee-nt-body {
+  font-size: 12.5px; line-height: 1.55; color: #5b463c;
+  word-break: keep-all; overflow-wrap: break-word;
+  text-wrap: pretty;
+  font-variant-numeric: tabular-nums;
+}
+.fee-nt-body b { color: #b34a26; font-weight: 800; white-space: nowrap; }
+.fee-nt-keep { white-space: nowrap; }
+.fee-notice-note {
+  margin-top: 10px; padding-top: 9px; border-top: 1px dashed #f1c9b6;
+  font-size: 11.5px; line-height: 1.6; color: #7a6255;
+  word-break: keep-all; overflow-wrap: break-word;
+}
 
 /* ── 카드 공통 ── */
 .fee-card {
@@ -810,6 +837,12 @@
 .fee-pay-foot b { color: var(--fee-mint-ink); font-weight: 900; font-variant-numeric: tabular-nums; }
 
 /* ── 반응형 ── */
+/* 넓은 화면에서는 글씨를 조금 키우고, 세 항목은 한 줄씩 그대로 쌓는다 */
+@media (min-width: 1000px) {
+  .fee-nt-body { font-size: 13px; }
+  .fee-notice-note { font-size: 12px; }
+}
+
 @media (max-width: 1100px) {
   .fee-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fee-bottom { grid-template-columns: minmax(0, 1fr); }
