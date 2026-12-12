@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Plus, Copy, Trash2, ArrowUp, ArrowDown, X, Pencil } from 'lucide-react';
+import { Plus, Copy, Trash2, ArrowUp, ArrowDown, X, Pencil, Archive, Check, ChevronDown, RotateCcw } from 'lucide-react';
 import { getSupabaseData, saveSupabaseData } from '../supabase';
 import { realtimeSync } from '../realtimeSync';
 import {
@@ -25,6 +25,40 @@ const EMPTY_SHOW = { title: '', date: '', meta: '' };
 function nextStatus(status) {
   const i = PERFORMANCE_STATUSES.indexOf(status);
   return PERFORMANCE_STATUSES[(i + 1) % PERFORMANCE_STATUSES.length];
+}
+
+// 오늘 날짜(YYYY-MM-DD, 기기 시간 기준) — 날짜만 있는 공연(date)과 글자 그대로 비교한다
+function todayKey() {
+  const now = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+// 지난 공연: 날짜가 지났거나, 직접 '완료 표시'로 보관한 공연
+function isPastShow(show, today) {
+  if (!show) return false;
+  if (show.archived === true) return true;
+  return Boolean(show.date && show.date < today);
+}
+
+// 다가오는 공연: 날짜가 가까운 순 → 날짜 미정은 뒤에(저장된 순서 그대로)
+function sortUpcoming(shows) {
+  return [...shows].sort((a, b) => {
+    if (a.date && b.date) return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    if (a.date) return -1;
+    if (b.date) return 1;
+    return 0;
+  });
+}
+
+// 지난 공연: 최근 공연이 먼저 → 날짜 미정은 뒤에
+function sortPast(shows) {
+  return [...shows].sort((a, b) => {
+    if (a.date && b.date) return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    if (a.date) return -1;
+    if (b.date) return 1;
+    return 0;
+  });
 }
 
 function StatusBadge({ status, onClick, name }) {
@@ -122,6 +156,8 @@ export default function ConcertPage() {
   const [showEditor, setShowEditor] = useState(null); // { mode: 'add' | 'edit' }
   const [draft, setDraft] = useState(EMPTY_ITEM);
   const [toast, setToast] = useState('');
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [selectedShowId, setSelectedShowId] = useState(null); // 이번 화면에서 직접 고른 공연
 
   // 휴대폰 뒤로 가기: 열린 공연 입력 창부터 닫히도록 히스토리에 연결
   const closeEditor = useModalBack(Boolean(showEditor), () => setShowEditor(null));
@@ -226,13 +262,54 @@ export default function ConcertPage() {
     };
   }, []);
 
-  const activeShow = useMemo(
-    () => data.shows.find((s) => s.id === data.activeShowId) || data.shows[0],
-    [data]
-  );
+  const today = todayKey();
+  const { upcomingShows, pastShows } = useMemo(() => {
+    const upcoming = [];
+    const past = [];
+    data.shows.forEach((s) => (isPastShow(s, today) ? past : upcoming).push(s));
+    return { upcomingShows: sortUpcoming(upcoming), pastShows: sortPast(past) };
+  }, [data.shows, today]);
+
+  // 탭을 열면 가장 가까운 다가오는 공연(없으면 날짜 미정 공연)이 먼저 보인다.
+  // 이번 화면에서 직접 고른 공연(selectedShowId)은 그 공연이 그대로 보인다.
+  const activeShow = useMemo(() => {
+    const picked = selectedShowId && data.shows.find((s) => s.id === selectedShowId);
+    if (picked) return picked;
+    if (upcomingShows.length) return upcomingShows[0];
+    if (pastShows.length) return pastShows[0];
+    return data.shows[0];
+  }, [data.shows, selectedShowId, upcomingShows, pastShows]);
+
+  const activeIsPast = isPastShow(activeShow, today);
+  const activePastByDate = Boolean(activeShow && activeShow.date && activeShow.date < today);
+  const activeArchivedOnly = Boolean(activeShow && activeShow.archived && !activePastByDate);
+
   const stats = useMemo(() => summarizeShow(activeShow), [activeShow]);
 
-  const selectShow = (showId) => apply((d) => ({ ...d, activeShowId: showId }));
+  // 다가오는 공연이 하나도 없으면 지난 공연을 바로 보여 준다
+  useEffect(() => {
+    if (!ready) return;
+    if (upcomingShows.length === 0 && pastShows.length > 0) setArchiveOpen(true);
+  }, [ready, upcomingShows.length, pastShows.length]);
+
+  const selectShow = (showId) => {
+    const show = data.shows.find((s) => s.id === showId);
+    setSelectedShowId(showId);
+    apply((d) => ({ ...d, activeShowId: showId }));
+    if (isPastShow(show, today)) setArchiveOpen(true);
+  };
+
+  // 완료 표시(보관) / 보관 해제
+  const setArchived = (showId, archived) => {
+    updateShow(showId, { archived });
+    setSelectedShowId(showId);
+    if (archived) {
+      setArchiveOpen(true);
+      showToast('지난 공연 보관함으로 옮겼어요');
+    } else {
+      showToast('다가오는 공연으로 다시 옮겼어요');
+    }
+  };
 
   const updateShow = (showId, patch) =>
     apply((d) => ({
@@ -304,6 +381,8 @@ export default function ConcertPage() {
       activeShowId: id,
       shows: [...d.shows, { id, ...payload, expectedTime: '', note: '', items: [] }]
     }));
+    setSelectedShowId(id);
+    setArchiveOpen(false);
     closeEditor();
     showToast('새 공연을 만들었어요');
   };
@@ -311,6 +390,9 @@ export default function ConcertPage() {
   const handleEditShow = (payload) => {
     if (!activeShow) return;
     updateShow(activeShow.id, payload);
+    setSelectedShowId(activeShow.id);
+    // 날짜를 지난 날로 고쳤으면 보관함으로 내려가므로 펼쳐 둔다
+    if (isPastShow({ ...activeShow, ...payload }, today)) setArchiveOpen(true);
     closeEditor();
     showToast('공연 정보를 저장했어요');
   };
@@ -326,6 +408,7 @@ export default function ConcertPage() {
       const shows = d.shows.filter((s) => s.id !== id);
       return { ...d, shows, activeShowId: shows[0].id };
     });
+    setSelectedShowId(null);
     closeEditor();
     showToast('공연을 삭제했어요');
   };
@@ -364,45 +447,139 @@ export default function ConcertPage() {
       {/* 🎄 12/25 크리스마스 파티 참석 현황 (공지 페이지에서 받은 응답) */}
       <ChristmasRsvpCard />
 
-      {/* 공연 선택 */}
-      <div className="concert-showbar">
-        <div className="concert-show-tabs" role="tablist" aria-label="공연 선택">
-          {data.shows.map((s) => (
+      {/* 공연 선택 — 다가오는 공연·날짜 미정 공연만 먼저, 지난 공연은 보관함에 접어 둔다 */}
+      <div className="concert-shows-area">
+        <div className="concert-showbar">
+          <div className="concert-show-tabs" role="tablist" aria-label="공연 선택">
+            {upcomingShows.length === 0 ? (
+              <p className="concert-tabs-empty">
+                다가오는 공연이 없어요. 아래 <b>지난 공연</b>에서 지난 셋리스트를 볼 수 있어요.
+              </p>
+            ) : (
+              upcomingShows.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={s.id === activeShow.id}
+                  className={`concert-show-tab${s.id === activeShow.id ? ' active' : ''}`}
+                  onClick={() => selectShow(s.id)}
+                >
+                  <b>{s.title}</b>
+                  <span>
+                    {[formatShowDate(s.date) || '날짜 미정', s.meta].filter(Boolean).join(' · ')}
+                    {' · '}{s.items.length}항목
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="concert-showbar-actions">
             <button
-              key={s.id}
               type="button"
-              role="tab"
-              aria-selected={s.id === activeShow.id}
-              className={`concert-show-tab${s.id === activeShow.id ? ' active' : ''}`}
-              onClick={() => selectShow(s.id)}
+              className="concert-btn outline"
+              onClick={() => setShowEditor({ mode: 'edit' })}
             >
-              <b>{s.title}</b>
-              <span>
-                {[formatShowDate(s.date), s.meta].filter(Boolean).join(' · ') || '규모 미정'}
-                {' · '}{s.items.length}항목
-              </span>
+              <Pencil size={14} />
+              공연 정보
             </button>
-          ))}
+            {activeIsPast ? null : (
+              <button
+                type="button"
+                className="concert-btn green"
+                onClick={() => setArchived(activeShow.id, true)}
+                title="지난 공연 보관함으로 옮깁니다"
+              >
+                <Check size={14} />
+                완료 표시
+              </button>
+            )}
+            <button
+              type="button"
+              className="concert-btn primary"
+              onClick={() => setShowEditor({ mode: 'add' })}
+            >
+              <Plus size={14} />
+              새 공연
+            </button>
+          </div>
         </div>
 
-        <div className="concert-showbar-actions">
-          <button
-            type="button"
-            className="concert-btn outline"
-            onClick={() => setShowEditor({ mode: 'edit' })}
-          >
-            <Pencil size={14} />
-            공연 정보
-          </button>
-          <button
-            type="button"
-            className="concert-btn primary"
-            onClick={() => setShowEditor({ mode: 'add' })}
-          >
-            <Plus size={14} />
-            새 공연
-          </button>
-        </div>
+        {/* 지난 공연을 보고 있을 때 안내 */}
+        {activeIsPast ? (
+          <div className="concert-past-notice">
+            <span className="concert-past-badge">📦 지난 공연 기록</span>
+            <span className="concert-past-text">
+              <b>{activeShow.title}</b>
+              {` · ${formatShowDate(activeShow.date) || '날짜 미정'}`}
+            </span>
+            <span className="concert-past-note">
+              {activeArchivedOnly
+                ? '완료 표시한 공연이에요. 다시 올리려면 보관 해제를 누르세요.'
+                : '날짜가 지나 보관함에 모아 뒀어요. 셋리스트와 메모는 그대로예요.'}
+            </span>
+            {activeArchivedOnly ? (
+              <button
+                type="button"
+                className="concert-btn"
+                onClick={() => setArchived(activeShow.id, false)}
+              >
+                <RotateCcw size={14} />
+                보관 해제
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* 📦 지난 공연 보관함 (접기/펼치기) */}
+        {pastShows.length > 0 ? (
+          <div className={`concert-archive${archiveOpen ? ' open' : ''}`}>
+            <button
+              type="button"
+              className="concert-archive-toggle"
+              aria-expanded={archiveOpen}
+              aria-controls="concertArchiveList"
+              onClick={() => setArchiveOpen((v) => !v)}
+            >
+              <Archive size={15} />
+              <span>지난 공연</span>
+              <span className="concert-archive-count">{pastShows.length}</span>
+              <ChevronDown size={15} className="concert-archive-chev" />
+            </button>
+
+            {archiveOpen ? (
+              <div className="concert-archive-panel" id="concertArchiveList">
+                <p className="concert-archive-hint">
+                  날짜가 지났거나 <b>완료 표시</b>한 공연이에요. 누르면 셋리스트를 다시 볼 수 있어요.
+                </p>
+                <div className="concert-archive-list">
+                  {pastShows.map((s) => {
+                    const isActive = s.id === activeShow.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`concert-archive-row${isActive ? ' active' : ''}`}
+                        aria-current={isActive ? 'true' : undefined}
+                        onClick={() => selectShow(s.id)}
+                      >
+                        <span className="concert-archive-row-main">
+                          <b>{s.title}</b>
+                          <span>
+                            {[formatShowDate(s.date) || '날짜 미정', `${s.items.length}항목`].join(' · ')}
+                            {s.archived && !(s.date && s.date < today) ? ' · 완료 표시' : ''}
+                          </span>
+                        </span>
+                        <span className="concert-archive-row-action">{isActive ? '보는 중' : '열기'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {showEditor ? (

@@ -109,6 +109,7 @@ function normalizeShow(show, index) {
     meta: String(show?.meta || ''),
     expectedTime: String(show?.expectedTime || ''),
     note: String(show?.note || ''),
+    archived: show?.archived === true, // 직접 '완료 표시'한 공연
     items
   };
 }
