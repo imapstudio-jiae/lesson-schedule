@@ -874,7 +874,7 @@ function FeePageActive({ year, month }) {
     const inungEnsemble = ensembleAmt - jiaeEnsemble;
 
     // 추가 정산은 입금액 위에 더 얹는 돈이 아니라 두 사람 몫 사이에서 옮기는 돈이다.
-    //   홈페이지 개발·관리비 + 학생 관리비 + 지애 님 항목 → 인웅쌤 몫에서 차감해 지애 님 몫에 더함
+    //   홈페이지 운영 관리비 + 학생 관리비 + 지애 님 항목 → 인웅쌤 몫에서 차감해 지애 님 몫에 더함
     //   인웅쌤 항목 → 지애 님 몫에서 차감해 인웅쌤 몫에 더함
     // 그래서 두 사람 몫을 합하면 언제나 입금 확인 금액과 똑같아진다.
     const extraToJiae = baseExtra + customJiae;
@@ -1147,7 +1147,7 @@ function FeePageActive({ year, month }) {
           <div className="fee-nt-row">
             <span className="fee-nt-label">실무 운영비</span>
             <span className="fee-nt-body">
-              학생 관리비 <b>인당 10,000원</b> · <span className="fee-nt-keep">홈페이지 개발·유지비</span> <b>100,000원 고정</b>
+              학생 관리비 <b>인당 10,000원</b> · <span className="fee-nt-keep">홈페이지 운영 관리비</span> <b>100,000원 고정</b>
             </span>
           </div>
         </div>
@@ -1661,7 +1661,7 @@ function FeePageActive({ year, month }) {
             </div>
 
             <div className="fee-extra-row">
-              <span>홈페이지 개발·관리비 <em>고정</em></span>
+              <span>홈페이지 운영 관리비 <em>고정</em></span>
               <label className="fee-money-input">
                 <input
                   type="text"
@@ -1669,7 +1669,7 @@ function FeePageActive({ year, month }) {
                   value={num(data.homeFee.amount)}
                   onChange={(e) => apply((d) => ({ ...d, homeFee: { amount: Number(e.target.value.replace(/[^\d]/g, '').slice(0, 9)) || 0 } }))}
                   disabled={locked}
-                  aria-label="홈페이지 개발·관리비"
+                  aria-label="홈페이지 운영 관리비"
                 />
                 <span>원</span>
               </label>
