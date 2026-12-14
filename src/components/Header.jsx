@@ -107,7 +107,9 @@ export default function Header({
   activeTab = 'schedule',
   onChangeTab,
   onLock,
-  pendingBookingCount = 0
+  pendingBookingCount = 0,
+  onOpenSurvey,
+  surveyCount = 0
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [tempTitle, setTempTitle] = useState(studioTitle);
@@ -201,6 +203,24 @@ export default function Header({
             >
               <span aria-hidden="true">🔒</span>
               <span>잠금</span>
+            </button>
+          )}
+
+          {/* 📋 설문 결과: 잠금 바로 오른쪽 — 누르면 설문 응답을 창으로 펼쳐 본다 */}
+          {onOpenSurvey && (
+            <button
+              className="btn-pill survey-header-btn"
+              onClick={onOpenSurvey}
+              title="12월 하우스 콘서트 설문 결과 보기"
+              aria-label={surveyCount > 0 ? `설문 결과 보기 (응답 ${surveyCount}건)` : '설문 결과 보기'}
+            >
+              <span aria-hidden="true">📋</span>
+              <span>설문 결과</span>
+              {surveyCount > 0 && (
+                <span className="survey-header-count">
+                  {surveyCount > 99 ? '99+' : surveyCount}
+                </span>
+              )}
             </button>
           )}
         </div>

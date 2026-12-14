@@ -389,6 +389,36 @@ input:focus, textarea:focus, select:focus {
   transform: translateY(-1px);
 }
 
+/* 📋 설문 결과 버튼 (잠금 바로 오른쪽) + 응답 건수 뱃지 */
+.survey-header-btn {
+  color: #4a2eb0;
+  border-color: #d3c4ff;
+  background: #fbf9ff;
+}
+
+.survey-header-btn:hover {
+  background: #f3efff;
+  border-color: #b9a4ff;
+  color: #3b1f9a;
+}
+
+.survey-header-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #6d4ff0, #5b41d6);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow: 0 4px 10px -6px rgba(91, 65, 214, 0.9);
+}
+
 .btn-primary {
   background: linear-gradient(135deg, #14B8A6 0%, #8B5CF6 100%);
   color: white;
@@ -2218,13 +2248,27 @@ input:focus, textarea:focus, select:focus {
     gap: 12px;
   }
 
-  /* 상단 액션: 클라우드 상태 배지는 윗줄, 인쇄·잠금 버튼은 아랫줄에 나란히.
-     폭이 조금만 넓어지면 '잠금'만 다음 줄에 홀로 남는 것을 막는다. */
+  /* 상단 액션: 클라우드 상태 배지는 윗줄, 인쇄·잠금·설문 결과 버튼은 아랫줄에 나란히.
+     폭이 조금만 넓어지면 '설문 결과'만 다음 줄에 홀로 남는 것을 막는다. */
   .header-actions {
     display: grid;
-    grid-template-columns: repeat(2, max-content);
-    gap: 10px;
+    grid-template-columns: repeat(3, max-content);
+    gap: 8px;
     justify-content: start;
+  }
+
+  /* 390px 한 줄에 세 버튼이 들어가도록 여백·글자 크기만 살짝 줄인다 */
+  .header-actions .btn-pill {
+    padding: 8px 10px;
+    gap: 4px;
+    font-size: 0.83rem;
+  }
+
+  .header-actions .survey-header-count {
+    min-width: 16px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 0.68rem;
   }
 
   .header-actions .sync-badge {
@@ -2268,5 +2312,26 @@ input:focus, textarea:focus, select:focus {
     letter-spacing: -0.03em;
     word-spacing: 0.05em;
     line-height: 1.3;
+  }
+}
+
+/* 아주 좁은 화면(≤340px): 세 버튼이 한 줄에 계속 들어가도록 여백을 한 단계 더 줄인다.
+   (헤더의 응답 뱃지가 두 자리 수로 늘어나도 넘치지 않게) */
+@media (max-width: 340px) {
+  .header-actions {
+    gap: 6px;
+  }
+
+  .header-actions .btn-pill {
+    padding: 7px 9px;
+    gap: 3px;
+    font-size: 0.79rem;
+  }
+
+  .header-actions .survey-header-count {
+    min-width: 15px;
+    height: 14px;
+    padding: 0 3px;
+    font-size: 0.64rem;
   }
 }

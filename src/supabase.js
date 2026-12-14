@@ -212,6 +212,68 @@ export async function updateChristmasRsvpHeadcount(row, nextCount) {
   return saveSupabaseData(row.key, data);
 }
 
+// ────────────────────────────────────────────────────────────────
+// 📋 12월 하우스 콘서트 설문(만족도·의견) 응답
+// imap.jistage.kr/survey/ 가 같은 studio_schedule 테이블에 아래 모양으로 쌓습니다.
+//   key  : survey.house2026-12.v1.<시각36진수><난수>
+//   data : { v, form, track, role, rating, q3, q4, q5, q6, name, t, src }
+//   track: 'student'(수강생·연주 참여자) | 'guest'(초대 손님·관객)
+// ────────────────────────────────────────────────────────────────
+export const HOUSE_SURVEY_PREFIX = 'survey.house2026-12.v1.';
+
+export async function listHouseSurvey() {
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/studio_schedule?key=like.${HOUSE_SURVEY_PREFIX}*&select=key,data,updated_at&order=updated_at.asc`;
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+
+    if (!res.ok) {
+      console.warn(`[SURVEY LIST Error] ${res.status}:`, await res.text());
+      return null;
+    }
+
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+
+    return rows
+      .map((row) => {
+        const data = row.data || {};
+        const track = data.track === 'student' || data.role === 'student'
+          ? 'student'
+          : data.track === 'guest' || data.role === 'guest'
+            ? 'guest'
+            : '';
+        const ratingNum = Number(data.rating);
+        const text = (value) => (typeof value === 'string' ? value.trim() : '');
+        return {
+          key: row.key,
+          track,
+          rating: Number.isFinite(ratingNum) && ratingNum >= 1 && ratingNum <= 5
+            ? Math.round(ratingNum)
+            : null,
+          q3: text(data.q3),
+          q4: text(data.q4),
+          q5: text(data.q5),
+          q6: text(data.q6),
+          name: text(data.name),
+          src: text(data.src),
+          t: data.t || row.updated_at,
+          updatedAt: row.updated_at
+        };
+      })
+      // 두 설문(수강생·손님) 중 어느 쪽인지 알 수 없는 줄은 화면에서 뺀다
+      .filter((row) => row.track);
+  } catch (err) {
+    console.warn('[SURVEY LIST Network Error]:', err);
+    return null;
+  }
+}
+
 export async function deleteChristmasRsvp(key) {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/studio_schedule?key=eq.${encodeURIComponent(key)}`, {

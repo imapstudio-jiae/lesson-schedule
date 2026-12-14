@@ -10,6 +10,7 @@ import ConcertPage from './components/ConcertPage';
 import BookingInquiriesPage from './components/BookingInquiriesPage';
 import StudentPage from './components/StudentPage';
 import StudentRegisterModal from './components/StudentRegisterModal';
+import SurveyResultsModal from './components/SurveyResultsModal';
 
 import { 
   getStoredStudioId, 
@@ -37,6 +38,7 @@ import {
   formFromLessonType
 } from './studentDefaults';
 import useBookingInquiries from './useBookingInquiries';
+import useHouseSurvey from './useHouseSurvey';
 import ToastNotification from './components/ToastNotification';
 import {
   initHistoryNav,
@@ -207,6 +209,11 @@ export default function App({ onLock }) {
   }, [addToast]);
 
   const inquiries = useBookingInquiries(handleNewInquiry);
+
+  // 📋 12월 하우스 콘서트 설문 결과 — 헤더 뱃지와 펼친 창이 같은 응답을 함께 쓴다
+  const houseSurvey = useHouseSurvey();
+  const [surveyOpen, setSurveyOpen] = useState(false);
+  const closeSurveyModal = useModalBack(surveyOpen, () => setSurveyOpen(false));
 
   // ── 👤 학생 카드 (studio_schedule 의 students_v1 · 이 기기에는 보조 백업만) ──
   const [students, setStudents] = useState(() => loadLocalStudents() || defaultStudents());
@@ -1282,6 +1289,8 @@ export default function App({ onLock }) {
         onChangeTab={handleChangeTab}
         onLock={onLock}
         pendingBookingCount={inquiries.pendingCount}
+        onOpenSurvey={() => setSurveyOpen(true)}
+        surveyCount={houseSurvey.counts.all}
       />
 
       {activeTab === 'inquiries' ? (
@@ -1353,6 +1362,11 @@ export default function App({ onLock }) {
         studentHistories={studentHistories}
         onDeleteStudentHistory={handleDeleteStudentHistory}
       />
+
+      {/* 📋 설문 결과 창 (상단 헤더 「설문 결과」 버튼으로 연다) */}
+      {surveyOpen ? (
+        <SurveyResultsModal survey={houseSurvey} onClose={closeSurveyModal} />
+      ) : null}
 
       {/* 홈페이지 문의 → 학생 카드 등록 창 */}
       {registerInquiry ? (
