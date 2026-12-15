@@ -203,7 +203,7 @@ export default function App({ onLock }) {
     const what = (row && (row.type || row.mainType)) || '상담 신청';
     addToast({
       title: '새 홈페이지 문의',
-      message: `${who} 님 · ${what}`,
+      message: `${who}님 · ${what}`,
       type: 'lesson'
     });
   }, [addToast]);
@@ -1254,7 +1254,7 @@ export default function App({ onLock }) {
     setFocusStudentId(newStudent.id);
     addToast({
       title: '학생 카드 등록 완료',
-      message: `${newStudent.name} 님 · ${notes.join(' · ')}`,
+      message: `${newStudent.name}님 · ${notes.join(' · ')}`,
       type: 'lesson'
     });
   }, [

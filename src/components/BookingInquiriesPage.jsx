@@ -382,7 +382,7 @@ export default function BookingInquiriesPage({
                     <span className={`bq-status ${meta.tone}`}>{meta.label}</span>
                     <h3 className="bq-name">
                       {row.name || '이름 없음'}
-                      <span> 님</span>
+                      {row.name ? <span>님</span> : null}
                     </h3>
                     {isNew && <span className="bq-new">새 문의</span>}
                   </div>

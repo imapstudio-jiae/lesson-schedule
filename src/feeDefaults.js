@@ -3,7 +3,7 @@
 // 한수연 150,000 (1만 원 할인) → 합계 2,530,000원 · 전원 미확인
 
 export const RATE_STANDARD = { h1: 160000, m40: 210000, h2: 260000 };
-export const DEFAULT_RATIO = 60; // 지애 님 배분 비율(%)
+export const DEFAULT_RATIO = 60; // 지애님 배분 비율(%)
 export const DEFAULT_HOME_FEE = 100000; // 홈페이지 운영 관리비
 export const DEFAULT_MANAGE_UNIT = 10000; // 학생 1명당 관리비
 export const DEFAULT_SESSION_GOAL = 4; // 횟수 차감(4회권) 기본 목표 회차

@@ -119,7 +119,7 @@ export default function StudentRegisterModal({
 
         <div className="stu-reg-summary">
           <div className="stu-reg-summary-head">
-            <b>{inquiry?.name || '이름 없음'} 님</b>
+            <b>{inquiry?.name || '이름 없음'}{inquiry?.name ? '님' : ''}</b>
             <span className="stu-reg-code">#{inquiry?.id || '문의'}</span>
           </div>
           <p>

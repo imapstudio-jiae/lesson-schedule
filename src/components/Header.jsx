@@ -288,7 +288,7 @@ export default function Header({
           {activeTab === 'fees'
             ? '월별로 따로 저장 · 입금 상태·배분을 바로 고칠 수 있어요'
             : activeTab === 'concert'
-              ? '공연별 셋리스트를 지애 님·인웅쌤이 함께 고쳐요'
+              ? '공연별 셋리스트를 지애님·인웅쌤이 함께 고쳐요'
               : activeTab === 'inquiries'
                 ? '홈페이지 상담 신청이 들어오면 새로고침 없이 바로 떠요'
                 : activeTab === 'students'

@@ -308,7 +308,7 @@ function StatusConfirmModal({ student, ymLabel, onCancel, onConfirm }) {
       >
         <p className="fee-confirm-kicker">입금 상태 변경</p>
         <h3 id="fee-confirm-title" className="fee-confirm-title">
-          {student.name} 님 {ymLabel} 레슨비를
+          {student.name}님 {ymLabel} 레슨비를
           <br />
           <span className={`fee-confirm-next ${nextTone}`}>‘{STATUS_LABEL[next]}’</span>(으)로 바꿀까요?
         </h3>
@@ -874,8 +874,8 @@ function FeePageActive({ year, month }) {
     const inungEnsemble = ensembleAmt - jiaeEnsemble;
 
     // 추가 정산은 입금액 위에 더 얹는 돈이 아니라 두 사람 몫 사이에서 옮기는 돈이다.
-    //   홈페이지 운영 관리비 + 학생 관리비 + 지애 님 항목 → 인웅쌤 몫에서 차감해 지애 님 몫에 더함
-    //   인웅쌤 항목 → 지애 님 몫에서 차감해 인웅쌤 몫에 더함
+    //   홈페이지 운영 관리비 + 학생 관리비 + 지애님 항목 → 인웅쌤 몫에서 차감해 지애님 몫에 더함
+    //   인웅쌤 항목 → 지애님 몫에서 차감해 인웅쌤 몫에 더함
     // 그래서 두 사람 몫을 합하면 언제나 입금 확인 금액과 똑같아진다.
     const extraToJiae = baseExtra + customJiae;
     const transferToJiae = extraToJiae - customInung; // + 면 인웅쌤 → 지애, − 면 지애 → 인웅쌤
@@ -965,7 +965,7 @@ function FeePageActive({ year, month }) {
     const next = nextStatusOf(current.status);
     closeStatusConfirm();
     cycleStatus(current.id);
-    showToast(`${current.name} 님을 ‘${STATUS_LABEL[next]}’(으)로 바꿨어요`);
+    showToast(`${current.name}님을 ‘${STATUS_LABEL[next]}’(으)로 바꿨어요`);
   };
 
   const handleSaveStudent = (payload) => {
@@ -1506,7 +1506,7 @@ function FeePageActive({ year, month }) {
             <span className="fee-flow-extra">
               추가 정산 <b>{calc.transferToJiae === 0 ? won(0) : signed(calc.transferToJiae)}</b>
               {calc.transferToJiae !== 0 ? (
-                <em>{calc.transferToJiae > 0 ? '인웅쌤 몫에서 지애 님 몫으로' : '지애 님 몫에서 인웅쌤 몫으로'}</em>
+                <em>{calc.transferToJiae > 0 ? '인웅쌤 몫에서 지애님 몫으로' : '지애님 몫에서 인웅쌤 몫으로'}</em>
               ) : null}
             </span>
             {calc.unpaidAmt ? <span className="fee-flow-note">미확인 {won(calc.unpaidAmt)}은 빼고 계산</span> : null}
@@ -1520,7 +1520,7 @@ function FeePageActive({ year, month }) {
             <div className="fee-person jiae">
               <div className="fee-person-head">
                 <span className="fee-avatar jiae">지</span>
-                <b className="fee-person-name">지애 님</b>
+                <b className="fee-person-name">지애님</b>
                 <span className="fee-ratio-wrap">
                   <input
                     className="fee-ratio-input"
@@ -1531,7 +1531,7 @@ function FeePageActive({ year, month }) {
                       apply((d) => ({ ...d, ratio: v === '' ? 0 : clampRatio(v) }));
                     }}
                     disabled={locked}
-                    aria-label="지애 님 배분 비율"
+                    aria-label="지애님 배분 비율"
                   />
                   %
                 </span>
@@ -1656,7 +1656,7 @@ function FeePageActive({ year, month }) {
 
           <div className="fee-extra">
             <div className="fee-extra-title">
-              <span>추가 정산 <em>{calc.transferToJiae >= 0 ? '인웅쌤 몫에서 차감해 지애 님 몫에 더함' : '지애 님 몫에서 차감해 인웅쌤 몫에 더함'}</em></span>
+              <span>추가 정산 <em>{calc.transferToJiae >= 0 ? '인웅쌤 몫에서 차감해 지애님 몫에 더함' : '지애님 몫에서 차감해 인웅쌤 몫에 더함'}</em></span>
               <span className="fee-tag">몫 사이 이동</span>
             </div>
 
@@ -1749,9 +1749,9 @@ function FeePageActive({ year, month }) {
                       onChange={(e) => updateItem(it.id, { target: e.target.value })}
                       disabled={locked}
                       aria-label="정산 대상"
-                      title="지애 님 항목은 인웅쌤 몫에서 차감해 지애 님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
+                      title="지애님 항목은 인웅쌤 몫에서 차감해 지애님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
                     >
-                      <option value="jiae">지애 님</option>
+                      <option value="jiae">지애님</option>
                       <option value="inung">인웅쌤</option>
                     </select>
                     {legacy ? <span className="fee-item-badge">자동 계산 · 합산 제외</span> : null}
@@ -1810,9 +1810,9 @@ function FeePageActive({ year, month }) {
                 onChange={(e) => setNewItem((p) => ({ ...p, target: e.target.value }))}
                 disabled={locked}
                 aria-label="새 항목 대상"
-                title="지애 님 항목은 인웅쌤 몫에서 차감해 지애 님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
+                title="지애님 항목은 인웅쌤 몫에서 차감해 지애님 몫에 더하고, 인웅쌤 항목은 반대로 옮깁니다"
               >
-                <option value="jiae">지애 님</option>
+                <option value="jiae">지애님</option>
                 <option value="inung">인웅쌤</option>
               </select>
               <label className="fee-money-input item">
@@ -1844,7 +1844,7 @@ function FeePageActive({ year, month }) {
             </div>
 
             <div className="fee-extra-row sum">
-              <span>추가 정산 반영 합계 <em>{calc.transferToJiae >= 0 ? '인웅쌤 몫에서 차감' : '지애 님 몫에서 차감'}</em></span>
+              <span>추가 정산 반영 합계 <em>{calc.transferToJiae >= 0 ? '인웅쌤 몫에서 차감' : '지애님 몫에서 차감'}</em></span>
               <b>{signed(calc.transferToJiae)}</b>
             </div>
           </div>

@@ -361,7 +361,7 @@ export default function SurveyResultsCard({ survey, expandable = false, titleId 
                         </span>
                         <b className={`svr-name${row.name ? '' : ' anonymous'}`}>
                           {row.name || '익명'}
-                          {row.name ? <span> 님</span> : null}
+                          {row.name ? <span>님</span> : null}
                         </b>
                       </div>
                       <span className="svr-card-time">{fmtTime(row.t)} 응답</span>

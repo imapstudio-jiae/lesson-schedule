@@ -913,7 +913,7 @@ export default function ConcertPage() {
         </form>
 
         <p className="concert-foot">
-          {ready ? '클라우드에 자동 저장 중 · 지애 님과 인웅쌤이 함께 보고 고칠 수 있어요' : '불러오는 중'}
+          {ready ? '클라우드에 자동 저장 중 · 지애님과 인웅쌤이 함께 보고 고칠 수 있어요' : '불러오는 중'}
           {activeShow.note ? ` · ${activeShow.note}` : ''}
         </p>
       </div>
