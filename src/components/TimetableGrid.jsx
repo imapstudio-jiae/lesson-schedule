@@ -220,7 +220,7 @@ export default function TimetableGrid({
           </div>
           <div className="stat-item">
             <Clock size={15} />
-            <span>운영 시간: <strong>11:00 ~ 19:00 (30분 단위)</strong></span>
+            <span>운영 시간: <strong>{TIME_SLOTS[0]} ~ {TIME_SLOTS[TIME_SLOTS.length - 1]} (30분 단위)</strong></span>
           </div>
         </div>
       </div>

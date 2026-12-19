@@ -8,12 +8,14 @@ export const DAYS_OF_WEEK = [
   { key: 'sat', label: '토요일', short: '토' },
 ];
 
-// 오후 1시(13:00) ~ 오후 8시(20:00) (30분 단위 슬롯 생성)
-export function generateTimeSlots(startHour = 13, endHour = 20) {
+// 30분 단위 시간 슬롯 생성 (기본: 오후 1시 ~ 오후 8시, startMinute=30 이면 첫 칸을 :30부터 시작)
+export function generateTimeSlots(startHour = 13, endHour = 20, startMinute = 0) {
   const slots = [];
   for (let hour = startHour; hour <= endHour; hour++) {
     const hh = String(hour).padStart(2, '0');
-    slots.push(`${hh}:00`);
+    if (!(hour === startHour && startMinute === 30)) {
+      slots.push(`${hh}:00`);
+    }
     if (hour < endHour) {
       slots.push(`${hh}:30`);
     }
@@ -21,7 +23,8 @@ export function generateTimeSlots(startHour = 13, endHour = 20) {
   return slots;
 }
 
-export const TIME_SLOTS = generateTimeSlots(11, 19);
+// 시간표 운영 시간: 오전 10:30 ~ 오후 7:00 (30분 단위)
+export const TIME_SLOTS = generateTimeSlots(10, 19, 30);
 
 // 개편된 레슨 수업 형태 / 시간 프리셋
 export const LESSON_TYPES = [

@@ -25,7 +25,7 @@ import {
 import { useModalBack } from '../historyNav';
 import '../student.css';
 
-// 시간표 표(11:00~19:00)에 없는 늦은 시간도 카드에는 적을 수 있게 마지막 칸을 더 둔다
+// 시간표 표(10:30~19:00)에 없는 늦은 시간도 카드에는 적을 수 있게 마지막 칸을 더 둔다
 const TIME_OPTIONS = [...TIME_SLOTS, '19:30'];
 
 const FREQ_OPTIONS = [

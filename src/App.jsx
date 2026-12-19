@@ -1325,7 +1325,7 @@ export default function App({ onLock }) {
             onSaveNotice={handleSaveNotice}
           />
 
-          {/* 3. 메인 시간표 Grid (시간 + 월~토 7열, 11:00~19:00 30분 슬롯 및 드래그앤드롭 이동) */}
+          {/* 3. 메인 시간표 Grid (시간 + 월~토 7열, 10:30~19:00 30분 슬롯 및 드래그앤드롭 이동) */}
           <TimetableGrid
             lessons={lessons}
             onSelectCell={(cellInfo) => setLessonModalCell(cellInfo)}

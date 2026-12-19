@@ -31,7 +31,7 @@ export default function LessonModal({
   const [memo, setMemo] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [targetDay, setTargetDay] = useState('mon');
-  const [targetTime, setTargetTime] = useState('11:00');
+  const [targetTime, setTargetTime] = useState('10:30');
 
   const existingLesson = cellInfo?.lesson ?? null;
 
@@ -39,7 +39,7 @@ export default function LessonModal({
     if (!isOpen || !cellInfo) return;
 
     setTargetDay(cellInfo.dayKey || 'mon');
-    setTargetTime(cellInfo.time || '11:00');
+    setTargetTime(cellInfo.time || '10:30');
 
     if (existingLesson) {
       setStudentName(existingLesson.studentName || '');
