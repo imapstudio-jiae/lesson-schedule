@@ -1502,18 +1502,11 @@ function FeePageActive({ year, month }) {
             </div>
           </div>
 
-          <div className="fee-flow-foot">
-            <span className="fee-flow-extra">
-              추가 정산 <b>{calc.transferToJiae === 0 ? won(0) : signed(calc.transferToJiae)}</b>
-              {calc.transferToJiae !== 0 ? (
-                <em>{calc.transferToJiae > 0 ? '인웅쌤 몫에서 지애님 몫으로' : '지애님 몫에서 인웅쌤 몫으로'}</em>
-              ) : null}
-            </span>
-            {calc.unpaidAmt ? <span className="fee-flow-note">미확인 {won(calc.unpaidAmt)}은 빼고 계산</span> : null}
-            {calc.extraAll ? (
+          {calc.extraAll ? (
+            <div className="fee-flow-foot">
               <span className="fee-flow-note extra">추가 입금 {calc.extraCount}건 {won(calc.extraAll)} 포함</span>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           {/* 두 사람 최종 몫 — 이 화면의 결론 */}
           <div className="fee-people">
