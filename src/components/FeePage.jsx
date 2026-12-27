@@ -25,7 +25,8 @@ import {
   clampEnsembleCount,
   perSessionRateOf,
   ensembleCountOf,
-  ensembleAmountOf
+  ensembleAmountOf,
+  isEnsembleExempt
 } from '../feeDefaults';
 import '../fee.css';
 import { useModalBack } from '../historyNav';
@@ -1270,11 +1271,15 @@ function FeePageActive({ year, month }) {
                       </label>
                     </td>
                     <td className="fee-col-ens">
-                      <EnsembleCounter
-                        student={s}
-                        locked={locked}
-                        onChange={(count) => updateStudent(s.id, { ensembleCount: count })}
-                      />
+                      {isEnsembleExempt(s) && ensembleCountOf(s) === 0 ? (
+                        <span className="fee-ens-dash" aria-label="합주 미참여">—</span>
+                      ) : (
+                        <EnsembleCounter
+                          student={s}
+                          locked={locked}
+                          onChange={(count) => updateStudent(s.id, { ensembleCount: count })}
+                        />
+                      )}
                     </td>
                     <td><StatusButton status={s.status} onClick={() => requestStatusChange(s)} locked={locked} /></td>
                     <td className={`fee-cell-date${s.status === 'paid' ? '' : ' none'}`}>
@@ -1401,14 +1406,17 @@ function FeePageActive({ year, month }) {
                   <span className="fee-student-sess-label">진행 회차</span>
                   <SessionCounter student={s} locked={locked} onChange={(sessions) => updateStudent(s.id, { sessions })} />
                 </div>
-                <div className="fee-student-ens">
-                  <span className="fee-student-ens-label">🎸 인웅쌤 합주</span>
-                  <EnsembleCounter
-                    student={s}
-                    locked={locked}
-                    onChange={(count) => updateStudent(s.id, { ensembleCount: count })}
-                  />
-                </div>
+                {/* 합주에 아예 참여하지 않는 학생(횟수 0회)은 합주 칸을 숨긴다 */}
+                {isEnsembleExempt(s) && ensembleCountOf(s) === 0 ? null : (
+                  <div className="fee-student-ens">
+                    <span className="fee-student-ens-label">🎸 인웅쌤 합주</span>
+                    <EnsembleCounter
+                      student={s}
+                      locked={locked}
+                      onChange={(count) => updateStudent(s.id, { ensembleCount: count })}
+                    />
+                  </div>
+                )}
                 <div className="fee-student-bottom">
                   <label className="fee-rate">
                     <input

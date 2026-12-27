@@ -169,6 +169,17 @@ export function ensembleAmountOf(student) {
   return perSessionRateOf(student) * ensembleCountOf(student);
 }
 
+// ── 합주에 아예 참여하지 않는 학생 (정산 탭에서 합주 칸만 숨김) ──
+// 2026-12-27 지애 님 지시: 윤하준 · 황용하 · 전지원 · 신서정 · 박서현 · 박우석
+// 이번 달 합주 횟수(ensembleCount)가 0이면 화면에서만 합주 칸을 감추고,
+// 합주·정산 계산과 요약 수치는 그대로 둔다(0회라 금액 영향 없음).
+// 나중에 합주에 참여하게 되면 student.hideEnsemble = false 로 두거나 이 목록에서 이름을 빼면 다시 보인다.
+export const ENSEMBLE_EXEMPT_NAMES = new Set(['윤하준', '황용하', '전지원', '신서정', '박서현', '박우석']);
+
+export function isEnsembleExempt(student) {
+  return student?.hideEnsemble === true || ENSEMBLE_EXEMPT_NAMES.has(String(student?.name || '').trim());
+}
+
 // 예전에 「추가/차감 항목」으로 넣어 둔 합주 8:2 차액 줄 — 이제 학생별 횟수로 자동 계산되므로
 // 알아보고 합산에서 빼 두어 두 번 빠지지 않게 한다.
 export function isLegacyEnsembleItem(item) {
@@ -272,7 +283,9 @@ export function normalizeFeeData(raw, ym) {
           ensembleDivisor: divisor === 4 || divisor === 8 ? divisor : null,
           status: s.status === 'paid' || s.status === 'exempt' ? s.status : 'unpaid',
           paidDate: s.paidDate || '',
-          extraPayments: normalizeExtraPayments(s.extraPayments)
+          extraPayments: normalizeExtraPayments(s.extraPayments),
+          // 합주 칸을 숨길 학생 표시 — 저장된 경우에만 그대로 유지한다
+          ...(s.hideEnsemble === true ? { hideEnsemble: true } : {})
         };
       })
     : base.students;

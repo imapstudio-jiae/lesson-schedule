@@ -294,6 +294,8 @@
 .fee-col-ens { width: 160px; }
 .fee-table .fee-col-ens { text-align: left; }
 .fee-ens-cell { flex-direction: column; align-items: flex-start; gap: 2px; }
+/* 합주에 참여하지 않는 학생의 데스크톱 표 칸 — 빈칸 대신 담백한 — */
+.fee-ens-dash { display: inline-block; font-size: 13px; font-weight: 700; color: var(--fee-ink2); }
 .fee-ens-stepper { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .fee-ens-count { font-size: 11.5px; font-weight: 800; color: #6d6786; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fee-ens-count b { font-size: 16px; font-weight: 900; color: #565070; }
