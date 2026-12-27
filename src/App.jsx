@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import Header from './components/Header';
+import Header, { SHOW_CONCERT_TAB } from './components/Header';
 import NoticeBanner from './components/NoticeBanner';
 import TimetableGrid from './components/TimetableGrid';
 import LessonModal from './components/LessonModal';
@@ -8,6 +8,7 @@ import MemoDetailModal from './components/MemoDetailModal';
 import FeePage from './components/FeePage';
 import ConcertPage from './components/ConcertPage';
 import BookingInquiriesPage from './components/BookingInquiriesPage';
+import ChangeRequestsPage from './components/ChangeRequestsPage';
 import StudentPage from './components/StudentPage';
 import StudentRegisterModal from './components/StudentRegisterModal';
 import SurveyResultsModal from './components/SurveyResultsModal';
@@ -86,8 +87,10 @@ export default function App({ onLock }) {
   const [currentYear, setCurrentYear] = useState(initialDate.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(initialDate.getMonth() + 1);
 
-  // 상단 페이지 탭: 'schedule' (📅 시간표) | 'students' (👤 학생) | 'concert' (🎤 공연 기획) | 'inquiries' (📬 홈페이지 문의) | 'fees' (💰 레슨비 정산)
+  // 상단 페이지 탭: 'schedule' (📅 시간표) | 'students' (👤 학생) | 'concert' (🎤 공연 기획) | 'inquiries' (📬 홈페이지 문의) | 'changes' (📝 변경 접수) | 'fees' (💰 레슨비 정산)
   const [activeTab, setActiveTab] = useState('schedule');
+  // '공연' 탭 숨김 상태(SHOW_CONCERT_TAB = false)에서는 'concert' 로 들어와도(뒤로 가기·옛 히스토리) 시간표로 되돌린다.
+  const normalizeTab = (tab) => (tab === 'concert' && !SHOW_CONCERT_TAB ? 'schedule' : tab);
 
   // 스튜디오 기본 정보
   const [studioId, setStudioId] = useState(getStoredStudioId());
@@ -149,7 +152,7 @@ export default function App({ onLock }) {
       const state = event.state && typeof event.state === 'object' ? event.state : {};
       if (state.nav === 'tab') {
         closeAllModals();
-        const tab = state.tab || 'schedule';
+        const tab = normalizeTab(state.tab || 'schedule');
         activeTabRef.current = tab;
         setActiveTab(tab);
       }
@@ -161,6 +164,7 @@ export default function App({ onLock }) {
 
   const handleChangeTab = useCallback((tab) => {
     if (!tab || tab === activeTabRef.current) return;
+    if (tab === 'concert' && !SHOW_CONCERT_TAB) return;
     closeAllModals();
     pushTabState(tab);
     activeTabRef.current = tab;
@@ -1307,13 +1311,15 @@ export default function App({ onLock }) {
           onSaveStudent={handleSaveStudent}
           onDeleteStudent={handleDeleteStudent}
         />
+      ) : activeTab === 'changes' ? (
+        <ChangeRequestsPage />
       ) : activeTab === 'fees' ? (
         <FeePage
           year={currentYear}
           month={currentMonth}
           onGoToMonth={handleSelectYearMonth}
         />
-      ) : activeTab === 'concert' ? (
+      ) : activeTab === 'concert' && SHOW_CONCERT_TAB ? (
         <ConcertPage />
       ) : (
         <>

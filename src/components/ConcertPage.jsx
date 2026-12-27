@@ -22,6 +22,11 @@ const STATUS_CLASS = { '확정': 'confirmed', '후보': 'candidate', '미정': '
 const EMPTY_ITEM = { performer: '', form: '솔로', song: '', status: '미정', memo: '' };
 const EMPTY_SHOW = { title: '', date: '', meta: '' };
 
+// 🎄 12/25 크리스마스 파티 참석 현황(RSVP) 화면은 행사가 끝나 숨겼습니다(2026-12-27).
+//    Supabase의 rsvp.christmas2026.v1.* 응답 데이터는 지우지 않고 그대로 보존했고,
+//    다시 볼 일이 생기면 이 값만 true로 바꾸면 원래 자리에 그대로 나타납니다.
+const SHOW_CHRISTMAS_RSVP = false;
+
 function nextStatus(status) {
   const i = PERFORMANCE_STATUSES.indexOf(status);
   return PERFORMANCE_STATUSES[(i + 1) % PERFORMANCE_STATUSES.length];
@@ -444,8 +449,8 @@ export default function ConcertPage() {
 
   return (
     <section className="concert-page">
-      {/* 🎄 12/25 크리스마스 파티 참석 현황 (공지 페이지에서 받은 응답) */}
-      <ChristmasRsvpCard />
+      {/* 🎄 12/25 크리스마스 파티 참석 현황 — 행사 후 숨김 (아래 SHOW_CHRISTMAS_RSVP · 원본 데이터는 보존) */}
+      {SHOW_CHRISTMAS_RSVP ? <ChristmasRsvpCard /> : null}
 
       {/* 공연 선택 — 다가오는 공연·날짜 미정 공연만 먼저, 지난 공연은 보관함에 접어 둔다 */}
       <div className="concert-shows-area">

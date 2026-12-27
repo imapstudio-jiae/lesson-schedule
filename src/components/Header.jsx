@@ -8,6 +8,11 @@ import {
   RotateCcw
 } from 'lucide-react';
 
+// 상단 내비게이션 '공연' 탭 노출 스위치.
+// false 로 두면 내비게이션의 '공연' 탭 버튼만 숨긴다.
+// ConcertPage.jsx 와 Supabase 공연 데이터는 그대로 남아 있고, true 로 바꾸면 다시 보인다.
+export const SHOW_CONCERT_TAB = false;
+
 // 세련되고 감각적인 현대적 3D 네온 글래스 음표 심볼
 function ModernMusicLogo() {
   return (
@@ -226,7 +231,7 @@ export default function Header({
         </div>
       </div>
 
-      {/* 상단 탭 전환: 📅 시간표 ↔ 👤 학생 ↔ 🎤 공연 기획 ↔ 📬 홈페이지 문의 ↔ 💰 레슨비 정산 */}
+      {/* 상단 탭 전환: 📅 시간표 ↔ 👤 학생 ↔ 🎤 공연 기획 ↔ 📬 홈페이지 문의 ↔ 📝 변경 접수 ↔ 💰 레슨비 정산 */}
       <div className="app-tab-bar">
         <div className="app-tab-track" role="tablist" aria-label="페이지 전환">
           <button
@@ -247,16 +252,18 @@ export default function Header({
           >
             <span className="app-tab-emoji">👤</span> 학생
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'concert'}
-            className={`app-tab${activeTab === 'concert' ? ' active' : ''}`}
-            onClick={() => onChangeTab && onChangeTab('concert')}
-          >
-            <span className="app-tab-emoji">🎤</span> <span className="app-tab-label-full">공연 기획</span>
-            <span className="app-tab-label-short">공연</span>
-          </button>
+          {SHOW_CONCERT_TAB && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'concert'}
+              className={`app-tab${activeTab === 'concert' ? ' active' : ''}`}
+              onClick={() => onChangeTab && onChangeTab('concert')}
+            >
+              <span className="app-tab-emoji">🎤</span> <span className="app-tab-label-full">공연 기획</span>
+              <span className="app-tab-label-short">공연</span>
+            </button>
+          )}
           <button
             type="button"
             role="tab"
@@ -276,6 +283,16 @@ export default function Header({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'changes'}
+            className={`app-tab${activeTab === 'changes' ? ' active' : ''}`}
+            onClick={() => onChangeTab && onChangeTab('changes')}
+          >
+            <span className="app-tab-emoji">📝</span> <span className="app-tab-label-full">변경 접수</span>
+            <span className="app-tab-label-short">접수</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'fees'}
             className={`app-tab${activeTab === 'fees' ? ' active' : ''}`}
             onClick={() => onChangeTab && onChangeTab('fees')}
@@ -287,18 +304,22 @@ export default function Header({
         <span className="app-tab-note">
           {activeTab === 'fees'
             ? '월별로 따로 저장 · 입금 상태·배분을 바로 고칠 수 있어요'
-            : activeTab === 'concert'
-              ? '공연별 셋리스트를 지애님·인웅쌤이 함께 고쳐요'
-              : activeTab === 'inquiries'
-                ? '홈페이지 상담 신청이 들어오면 새로고침 없이 바로 떠요'
-                : activeTab === 'students'
-                  ? '학생 연락처·수업 정보를 한 장에 모았어요 · 눌러서 바로 전화·번호 복사'
-                  : '레슨 일정과 메모는 그대로, 학생·공연·문의·정산은 오른쪽 탭에서'}
+            : activeTab === 'changes'
+              ? '수강생이 보낸 결석·변경 요청이 여기에 모여요 · 확인하면 「확인 완료」로 바꿔 두세요'
+              : activeTab === 'concert'
+                ? '공연별 셋리스트를 지애님·인웅쌤이 함께 고쳐요'
+                : activeTab === 'inquiries'
+                  ? '홈페이지 상담 신청이 들어오면 새로고침 없이 바로 떠요'
+                  : activeTab === 'students'
+                    ? '학생 연락처·수업 정보를 한 장에 모았어요 · 눌러서 바로 전화·번호 복사'
+                    : SHOW_CONCERT_TAB
+                      ? '레슨 일정과 메모는 그대로, 학생·공연·문의·접수·정산은 오른쪽 탭에서'
+                      : '레슨 일정과 메모는 그대로, 학생·문의·접수·정산은 오른쪽 탭에서'}
         </span>
       </div>
 
-      {/* 연월 네비게이터 & 빠른 이동 (공연 기획·홈페이지 문의·학생 탭에서는 월 개념이 없어 숨김) */}
-      {activeTab !== 'concert' && activeTab !== 'inquiries' && activeTab !== 'students' && (
+      {/* 연월 네비게이터 & 빠른 이동 (공연 기획·홈페이지 문의·변경 접수·학생 탭에서는 월 개념이 없어 숨김) */}
+      {activeTab !== 'concert' && activeTab !== 'inquiries' && activeTab !== 'students' && activeTab !== 'changes' && (
       <div className="month-nav-bar">
         <div className="month-display-group">
           <button 
